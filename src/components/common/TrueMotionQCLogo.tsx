@@ -16,71 +16,35 @@ export const TrueMotionQCLogo: React.FC<TrueMotionQCLogoProps> = ({
   size = 'md',
 }) => {
   const isDarkSurface = variant === 'dark' || variant === 'burgundy';
-  const isCobalt = variant === 'cobalt' || variant === 'sidebar' || variant === 'light';
 
-  const markSize = {
-    sm: 24,
-    md: 28,
-    lg: 34,
-    sidebar: 28,
+  const imgSizeClass = {
+    sm: 'w-8 h-8 rounded-lg',
+    md: 'w-10 h-10 rounded-xl',
+    lg: 'w-11 h-11 rounded-xl',
+    sidebar: 'w-9 h-9 rounded-xl',
   }[size];
 
-  const primaryStroke = isDarkSurface ? '#E6D2B5' : '#0B1A4B';
-  const accentStroke = isDarkSurface ? '#C4A46B' : '#0A22B8';
-  const wordmarkColor = isDarkSurface ? 'text-[#EFE3D2]' : 'text-[#0B1A4B]';
-  const tagColor = isDarkSurface ? 'text-[#C4A46B]/85' : 'text-[#64748B]';
+  const wordmarkColor = isDarkSurface ? 'text-white' : 'text-[#0B1A4B]';
+  const tagColor = isDarkSurface ? 'text-[#93C5FD]' : 'text-[#64748B]';
 
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      {/* Crest Icon inside subtle rounded frame */}
-      <div className="w-8 h-8 rounded-lg border border-[#E2E8F0] bg-white flex items-center justify-center shrink-0 shadow-xs">
-        <svg
-          width={markSize - 8}
-          height={markSize - 8}
-          viewBox="0 0 32 32"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          {/* Top horizontal serif bar */}
-          <path
-            d="M5 7H27"
-            stroke={primaryStroke}
-            strokeWidth="2.4"
-            strokeLinecap="square"
-          />
-          <path
-            d="M5 7V10.5M27 7V10.5"
-            stroke={accentStroke}
-            strokeWidth="2"
-            strokeLinecap="square"
-          />
-          {/* Double-pillar stem */}
-          <path
-            d="M13.5 10V25M18.5 10V25"
-            stroke={primaryStroke}
-            strokeWidth="2.2"
-            strokeLinecap="square"
-          />
-          {/* Base serif */}
-          <path
-            d="M10 25H22"
-            stroke={accentStroke}
-            strokeWidth="2"
-            strokeLinecap="square"
-          />
-        </svg>
-      </div>
+      <img
+        src="/tm-logo.png"
+        alt="TrueMotion QC"
+        className={`${imgSizeClass} object-cover shrink-0 shadow-xs`}
+      />
 
       {!compact && (
         <div className="flex flex-col min-w-0 justify-center">
           <div className="flex items-center gap-1.5">
-            <span className={`font-display text-[20px] font-semibold tracking-tight leading-none ${wordmarkColor}`}>
+            <span className={`font-sans text-[19px] font-bold tracking-tight leading-none ${wordmarkColor}`}>
               TrueMotion
             </span>
             <span
               className={`text-[9.5px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded leading-none ${
                 isDarkSurface
-                  ? 'bg-[#C4A46B]/20 text-[#C4A46B] border border-[#C4A46B]/35'
+                  ? 'bg-[#0A22B8] text-white border border-white/25'
                   : 'bg-[#0A22B8] text-white'
               }`}
             >
@@ -101,4 +65,3 @@ export const TrueMotionQCLogo: React.FC<TrueMotionQCLogoProps> = ({
 export const TradeMartLogo = TrueMotionQCLogo;
 export const TrueMotionLogo = TrueMotionQCLogo;
 export type TradeMartLogoProps = TrueMotionQCLogoProps;
-

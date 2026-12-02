@@ -358,6 +358,19 @@ export async function apiVerifyOtp(payload: VerifyOtpRequest): Promise<VerifyOtp
   });
 }
 
+export async function apiOAuthLogin(payload: {
+  id?: string;
+  email: string;
+  fullName?: string;
+  avatarUrl?: string;
+  accessToken?: string;
+}): Promise<LoginResponse> {
+  return request<LoginResponse>('/auth/oauth', {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
+}
+
 // ==========================================
 // 2. KYC & COMPLIANCE GATE
 // ==========================================

@@ -55,9 +55,14 @@ const MainAppContent: React.FC = () => {
   // If verifying saved session from Supabase on app load, show clean loading state
   if (isVerifyingSession) {
     return (
-      <div className="min-h-screen bg-[#FAF7F2] flex flex-col items-center justify-center p-6 text-[#2B1218]">
-        <div className="w-9 h-9 border-2 border-[#C4A46B] border-t-[#3A101C] rounded-full animate-spin mb-3.5" />
-        <p className="font-serif text-sm text-[#4E383B] tracking-wide">Authenticating Atelier Credentials...</p>
+      <div className="min-h-screen bg-gradient-to-b from-[#060D1A] via-[#0A1529] to-[#050B16] flex flex-col items-center justify-center p-6 text-[#F8FAFC] font-sans">
+        <img
+          src="/tm-logo.png"
+          alt="TrueMotion QC"
+          className="w-16 h-16 rounded-2xl object-cover border border-slate-300/20 shadow-2xl mb-4"
+        />
+        <div className="w-7 h-7 border-2 border-slate-300/20 border-t-[#93C5FD] rounded-full animate-spin mb-3" />
+        <p className="text-sm font-medium text-[#CBD5E1] tracking-wide">Authenticating Atelier Credentials...</p>
       </div>
     );
   }

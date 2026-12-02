@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   XCircle,
   Clock,
-  UploadCloud,
   X,
   Camera,
   Video,
@@ -28,6 +27,7 @@ import { ProductDetailModal } from '../products/ProductDetailModal';
 import { AdminQcSandboxStrip } from './AdminQcSandboxStrip';
 import { getCategoryQcAngles, getProductAngleImage } from '../../utils/qcAngles';
 import { getProductImage, handleImageError } from '../../utils/productImages';
+import { LiveCameraCapture } from '../common/LiveCameraCapture';
 import { PopUpContainer, PopUpItem, luxuryEase } from '../common/MotionPrimitives';
 
 const VERIFICATION_STAGES = [
@@ -63,6 +63,9 @@ export const VerificationView: React.FC = () => {
   const [detailModalProduct, setDetailModalProduct] = useState<Product | null>(null);
   const [qcReportProduct, setQcReportProduct] = useState<Product | null>(null);
   const [evidenceNote, setEvidenceNote] = useState('');
+  const [evidencePhotoFile, setEvidencePhotoFile] = useState<File | null>(null);
+  const [evidencePhotoPreview, setEvidencePhotoPreview] = useState<string | null>(null);
+  const [showEvidenceCamera, setShowEvidenceCamera] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [sandboxToast, setSandboxToast] = useState<string | null>(null);
 
@@ -96,6 +99,9 @@ export const VerificationView: React.FC = () => {
     setSelectedProduct(product);
     setShowModal(true);
     setEvidenceNote('');
+    setEvidencePhotoFile(null);
+    setEvidencePhotoPreview(null);
+    setShowEvidenceCamera(false);
   };
 
   const handleEvidenceSubmit = (e: React.FormEvent) => {
@@ -103,9 +109,10 @@ export const VerificationView: React.FC = () => {
     if (!selectedProduct) return;
     resubmitProductEvidence(
       selectedProduct.id,
-      evidenceNote || 'Supplemental laser engraving macro photos provided.'
+      `${evidenceNote || 'Supplemental live macro photo captured.'}${evidencePhotoFile ? ` [Live Capture: ${evidencePhotoFile.name}]` : ''}`
     );
     setShowModal(false);
+    setShowEvidenceCamera(false);
     setSelectedTab('pending');
     setSandboxToast(`Lot ${selectedProduct.sku} re-queued for Digital-QC inspection.`);
   };
@@ -1003,7 +1010,10 @@ export const VerificationView: React.FC = () => {
             >
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={() => {
+                  setShowEvidenceCamera(false);
+                  setShowModal(false);
+                }}
                 className="absolute top-4 right-4 p-1 rounded-lg text-[#64748B] hover:text-[#0F172A] hover:bg-[#F1F5F9] cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -1013,7 +1023,7 @@ export const VerificationView: React.FC = () => {
                 Supplemental Evidence Docket · {selectedProduct.sku}
               </h3>
               <p className="text-xs text-[#64748B]">
-                Submit certificate of authentic origin or macro photos to satisfy the TrueMotion QC audit requirement.
+                Capture a live camera proof photo to satisfy the TrueMotion QC audit requirement.
               </p>
 
               <form onSubmit={handleEvidenceSubmit} className="space-y-3">
@@ -1031,16 +1041,58 @@ export const VerificationView: React.FC = () => {
                   />
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#EAF0FF]/50 border border-dashed border-[#BFDBFE] text-center text-xs text-[#64748B] flex flex-col items-center gap-1">
-                  <UploadCloud className="w-6 h-6 text-[#0A22B8]" />
-                  <span className="font-semibold text-[#0F172A]">TrueMotion_QC_Inspection_Package.zip</span>
-                  <span className="text-[10px] text-[#64748B]">Ready for cryptographic hash signing</span>
-                </div>
+                {showEvidenceCamera ? (
+                  <LiveCameraCapture
+                    mode="photo"
+                    label="Capture Supplemental QC Photo"
+                    hint="Live camera capture only — file uploads are disabled."
+                    fileNamePrefix={`qc-proof-${selectedProduct.sku.toLowerCase()}`}
+                    onCapture={(file, url) => {
+                      setEvidencePhotoFile(file);
+                      setEvidencePhotoPreview(url);
+                      setShowEvidenceCamera(false);
+                    }}
+                    onCancel={() => setShowEvidenceCamera(false)}
+                  />
+                ) : evidencePhotoPreview ? (
+                  <div className="relative rounded-xl overflow-hidden border border-[#BFDBFE] bg-[#F8FAFC]">
+                    <img
+                      src={evidencePhotoPreview}
+                      alt="Live QC proof"
+                      className="w-full h-40 object-cover"
+                    />
+                    <div className="p-2.5 flex items-center justify-between bg-white border-t border-[#E6ECF5]">
+                      <span className="text-[11px] font-mono text-[#0A22B8] font-semibold truncate">
+                        {evidencePhotoFile?.name || 'Live Capture Attached'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowEvidenceCamera(true)}
+                        className="text-[11px] font-semibold text-[#0A22B8] hover:underline cursor-pointer"
+                      >
+                        Retake Photo
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowEvidenceCamera(true)}
+                    className="w-full p-4 rounded-xl bg-[#EAF0FF]/50 hover:bg-[#EAF0FF] border border-dashed border-[#0A22B8]/40 text-center text-xs text-[#64748B] flex flex-col items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Camera className="w-6 h-6 text-[#0A22B8]" />
+                    <span className="font-semibold text-[#0F172A]">Capture Live QC Photo Proof via Camera</span>
+                    <span className="text-[10px] text-[#64748B]">Direct live camera capture required (gallery upload disabled)</span>
+                  </button>
+                )}
 
                 <div className="flex items-center justify-end gap-2 pt-2">
                   <button
                     type="button"
-                    onClick={() => setShowModal(false)}
+                    onClick={() => {
+                      setShowEvidenceCamera(false);
+                      setShowModal(false);
+                    }}
                     className="px-4 py-2 text-xs text-[#64748B] hover:text-[#0F172A] cursor-pointer"
                   >
                     Cancel

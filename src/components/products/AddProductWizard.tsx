@@ -1,14 +1,12 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { 
   X, 
   Package, 
-  Upload, 
   CheckCircle2, 
   AlertCircle, 
   ArrowRight, 
   ArrowLeft,
-  Sparkles,
   ShieldCheck,
   Camera,
   Video,
@@ -25,10 +23,10 @@ import {
   getCategoryQcAngles,
   getAngleDescription,
   getCategoryFallbackImage,
-  getEmptyAnglePhotosForCategory,
-  getSampleAnglePhotosForCategory
+  getEmptyAnglePhotosForCategory
 } from '../../utils/qcAngles';
 import { modalDialogVariants, luxuryEase } from '../common/MotionPrimitives';
+import { LiveCameraCapture } from '../common/LiveCameraCapture';
 
 interface AddProductWizardProps {
   onClose: () => void;
@@ -99,9 +97,17 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
   const [packingVideo, setPackingVideo] = useState<PackingVideo | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [showPhotoCamera, setShowPhotoCamera] = useState(false);
+  const [showVideoCamera, setShowVideoCamera] = useState(false);
 
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
+  // Revoke any temporary blob URL created for live video preview on unmount
+  useEffect(() => {
+    return () => {
+      if (packingVideo?.videoUrl?.startsWith('blob:')) {
+        URL.revokeObjectURL(packingVideo.videoUrl);
+      }
+    };
+  }, [packingVideo]);
 
   const isStep1Valid = Boolean(
     name.trim() &&
@@ -133,6 +139,9 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
     setAnglePhotos(getEmptyAnglePhotosForCategory(newCat, false));
     setAngleFiles({});
     setVideoFile(null);
+    setPackingVideo(null);
+    setShowPhotoCamera(false);
+    setShowVideoCamera(false);
     setActiveAngleKey(newAngles[0]?.id || 'front');
 
     if (newCat === 'Watches') {
@@ -170,77 +179,35 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
     }
   };
 
-  const handleAutoFillSampleAngles = () => {
-    const samples = getSampleAnglePhotosForCategory(category);
-    setAnglePhotos(samples);
-  };
-
-  const handleAttachSamplePackingClip = () => {
-    setPackingVideo({
-      fileName: `TM-SEAL-${sku}.mp4`,
-      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-      uploadedAt: new Date().toISOString()
-    });
-  };
-
-  const handlePhotoUpload = (key: string, e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // Store actual binary File object for multipart/form-data upload to Supabase Storage
+  const handleLivePhotoCaptured = (key: string, file: File, previewUrl: string) => {
     setAngleFiles(prev => ({ ...prev, [key]: file }));
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const rawDataUrl = event.target?.result as string;
-      if (!rawDataUrl) return;
-
-      const img = new Image();
-      img.onload = () => {
-        try {
-          const maxDim = 720;
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          const canvas = document.createElement('canvas');
-          canvas.width = Math.max(1, Math.round(img.width * scale));
-          canvas.height = Math.max(1, Math.round(img.height * scale));
-          const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            setAnglePhotos(prev => ({ ...prev, [key]: rawDataUrl }));
-            return;
-          }
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const compressedUrl = canvas.toDataURL('image/jpeg', 0.75);
-          setAnglePhotos(prev => ({ ...prev, [key]: compressedUrl }));
-        } catch {
-          setAnglePhotos(prev => ({ ...prev, [key]: rawDataUrl }));
-        }
-      };
-      img.onerror = () => {
-        setAnglePhotos(prev => ({ ...prev, [key]: rawDataUrl }));
-      };
-      img.src = rawDataUrl;
-    };
-    reader.readAsDataURL(file);
+    setAnglePhotos(prev => ({ ...prev, [key]: previewUrl }));
+    setShowPhotoCamera(false);
   };
 
-  const handleVideoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleLiveVideoCaptured = (file: File, previewUrl: string) => {
+    if (packingVideo?.videoUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(packingVideo.videoUrl);
+    }
     setVideoFile(file);
-    const url = URL.createObjectURL(file);
     setPackingVideo({
       fileName: file.name,
-      videoUrl: url,
+      videoUrl: previewUrl,
       uploadedAt: new Date().toISOString()
     });
+    setShowVideoCamera(false);
   };
 
   const handleNextStep = () => {
+    setShowPhotoCamera(false);
+    setShowVideoCamera(false);
     setDirection(1);
     setStep(prev => Math.min(4, prev + 1) as 1 | 2 | 3 | 4);
   };
 
   const handlePrevStep = () => {
+    setShowPhotoCamera(false);
+    setShowVideoCamera(false);
     setDirection(-1);
     setStep(prev => Math.max(1, prev - 1) as 1 | 2 | 3 | 4);
   };
@@ -595,24 +562,20 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                 exit="exit"
                 className="space-y-5"
               >
-                {/* 6-Angle Photography Header & Fast Auto-Fill */}
+                {/* 6-Angle Photography Header (Live Camera Only) */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-1">
                   <div>
                     <label className="block text-[#352013] font-bold text-xs uppercase tracking-wider">
-                      6-Angle Authentication Photography &middot; {category}
+                      6-Angle Live Camera Photography &middot; {category}
                     </label>
                     <p className="text-[11px] text-[#6B5344]">
-                      Category-tailored angles transmitted directly to the Admin TMQC inspection pipeline.
+                      Capture live photos directly from your camera—gallery/disk file uploads are disabled for TMQC authenticity.
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={handleAutoFillSampleAngles}
-                    className="self-start sm:self-auto px-3 py-1.5 rounded-full bg-[#A9B89C]/40 hover:bg-[#A9B89C]/60 text-[#384D35] border border-[#96A685] text-[11px] font-semibold transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-[#384D35]" />
-                    <span>Quick-Fill Studio Angles</span>
-                  </button>
+                  <span className="self-start sm:self-auto px-3 py-1 rounded-full bg-[#EAF0FF] text-[#0A22B8] border border-[#BFDBFE] text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap">
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Live Camera Only</span>
+                  </span>
                 </div>
 
                 {/* 6-Slot Interactive Selector Bar */}
@@ -624,7 +587,10 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                       <button
                         key={slot.id}
                         type="button"
-                        onClick={() => setActiveAngleKey(slot.id)}
+                        onClick={() => {
+                          setActiveAngleKey(slot.id);
+                          setShowPhotoCamera(false);
+                        }}
                         className={`p-2.5 rounded-2xl text-left border transition-all cursor-pointer relative flex flex-col justify-between min-h-[70px] ${
                           isSelected
                             ? 'bg-[#384D35] text-[#FFFBF2] border-[#384D35] shadow-xs'
@@ -655,7 +621,7 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                   })}
                 </div>
 
-                {/* Active Slot Detailed Uploader / Preview */}
+                {/* Active Slot Live Camera Capture / Preview */}
                 {(() => {
                   const activeIndex = Math.max(0, categoryAngles.findIndex(s => s.id === activeAngleKey));
                   const currentSlot = categoryAngles[activeIndex] || categoryAngles[0];
@@ -671,7 +637,7 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                           </span>
                           <p className="text-xs text-[#6B5344]">{slotDescription}</p>
                         </div>
-                        {currentPhoto && (
+                        {currentPhoto && !showPhotoCamera && (
                           <button
                             type="button"
                             onClick={() => {
@@ -690,7 +656,17 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                         )}
                       </div>
 
-                      {currentPhoto ? (
+                      {showPhotoCamera ? (
+                        <LiveCameraCapture
+                          key={currentSlot.id}
+                          mode="photo"
+                          label={`Capture 0${activeIndex + 1} · ${currentSlot.label}`}
+                          hint={slotDescription}
+                          fileNamePrefix={`macro-${activeIndex + 1}-${currentSlot.id}`}
+                          onCapture={(file, url) => handleLivePhotoCaptured(currentSlot.id, file, url)}
+                          onCancel={() => setShowPhotoCamera(false)}
+                        />
+                      ) : currentPhoto ? (
                         <div className="relative aspect-[16/9] sm:aspect-[21/9] w-full rounded-xl overflow-hidden bg-[#EFE5D3] border border-[#D3C8B7]">
                           <img
                             src={currentPhoto}
@@ -700,42 +676,42 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                           />
                           <div className="absolute top-2 left-2 bg-[#352013]/85 backdrop-blur-xs text-[#F3ECE0] px-2.5 py-1 rounded-full text-[10px] font-mono flex items-center gap-1.5">
                             <Check className="w-3.5 h-3.5 text-[#A9B89C]" />
-                            <span>0{activeIndex + 1} &middot; {currentSlot.label.toUpperCase()} ATTACHED</span>
+                            <span>0{activeIndex + 1} &middot; {currentSlot.label.toUpperCase()} LIVE CAPTURED</span>
                           </div>
                           <button
                             type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            className="absolute bottom-2 right-2 bg-[#FBF9F5]/95 hover:bg-[#FBF9F5] text-[#352013] px-3 py-1.5 rounded-full text-xs font-medium shadow-sm transition-colors cursor-pointer border border-[#D3C8B7]"
+                            onClick={() => {
+                              setShowVideoCamera(false);
+                              setShowPhotoCamera(true);
+                            }}
+                            className="absolute bottom-2 right-2 bg-[#FBF9F5]/95 hover:bg-[#FBF9F5] text-[#352013] px-3 py-1.5 rounded-full text-xs font-medium shadow-sm transition-colors cursor-pointer border border-[#D3C8B7] flex items-center gap-1.5"
                           >
-                            Replace Angle
+                            <Camera className="w-3.5 h-3.5 text-[#0A22B8]" />
+                            <span>Retake Live Photo</span>
                           </button>
                         </div>
                       ) : (
-                        <div
-                          onClick={() => fileInputRef.current?.click()}
-                          className="aspect-[16/9] sm:aspect-[21/9] w-full rounded-xl border-2 border-dashed border-[#D3C8B7] hover:border-[#B5613D] bg-[#F3ECE0]/50 hover:bg-[#FBF9F5] transition-all cursor-pointer flex flex-col items-center justify-center p-6 text-center space-y-2"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowVideoCamera(false);
+                            setShowPhotoCamera(true);
+                          }}
+                          className="aspect-[16/9] sm:aspect-[21/9] w-full rounded-xl border-2 border-dashed border-[#D3C8B7] hover:border-[#0A22B8] bg-[#F3ECE0]/50 hover:bg-[#EAF0FF]/40 transition-all cursor-pointer flex flex-col items-center justify-center p-6 text-center space-y-2"
                         >
-                          <div className="w-10 h-10 rounded-full bg-[#A9B89C]/35 text-[#384D35] flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-[#EAF0FF] text-[#0A22B8] border border-[#BFDBFE] flex items-center justify-center">
                             <Camera className="w-5 h-5" />
                           </div>
                           <div>
                             <span className="font-semibold text-xs text-[#352013] block">
-                              Upload 0{activeIndex + 1} &middot; {currentSlot.label}
+                              Capture Live Photo: 0{activeIndex + 1} &middot; {currentSlot.label}
                             </span>
                             <span className="text-[11px] text-[#7A6252] block max-w-sm mt-0.5">
-                              High-resolution macro capture • Drag &amp; drop or click to browse
+                              Click to open live camera • Snap, preview, and confirm before attaching
                             </span>
                           </div>
-                        </div>
+                        </button>
                       )}
-
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handlePhotoUpload(currentSlot.id, e)}
-                        className="hidden"
-                      />
                     </div>
                   );
                 })()}
@@ -743,19 +719,19 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                 {!hasAtLeastOnePhoto ? (
                   <div className="px-3.5 py-2.5 rounded-2xl bg-[#B5613D]/10 border border-[#B5613D]/30 text-[#9E4F2F] text-xs font-medium flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 shrink-0 text-[#B5613D]" />
-                    <span>Upload at least 1 photo or studio angle to proceed ({validAngleEntries.length}/6 angles uploaded).</span>
+                    <span>Capture at least 1 live photo via camera to proceed ({validAngleEntries.length}/6 angles captured).</span>
                   </div>
                 ) : (
                   <div className="px-3.5 py-2 rounded-2xl bg-[#A9B89C]/25 border border-[#96A685] text-[#384D35] text-xs font-medium flex items-center justify-between">
                     <span className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-[#384D35]" />
-                      <span>{validAngleEntries.length} angle{validAngleEntries.length > 1 ? 's' : ''} uploaded. Minimum photo requirement met!</span>
+                      <span>{validAngleEntries.length} live angle{validAngleEntries.length > 1 ? 's' : ''} captured. Minimum photo requirement met!</span>
                     </span>
                     <span className="text-[10px] font-mono text-[#6B5344]">{validAngleEntries.length}/6 angles</span>
                   </div>
                 )}
 
-                {/* Mandatory Packing & Tamper-Seal Video Card */}
+                {/* Mandatory Live Packing & Tamper-Seal Video Card */}
                 <div className="p-4 rounded-2xl bg-[#FBF9F5] border border-[#D3C8B7] space-y-3 shadow-2xs">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E3D8C4] pb-3">
                     <div className="flex items-center gap-2.5">
@@ -765,31 +741,33 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-semibold text-xs text-[#352013]">
-                            Packing &amp; Tamper-Seal Video
+                            Live Packing &amp; Tamper-Seal Video
                           </span>
                           <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-full bg-[#EFE5D3] text-[#B5613D] border border-[#D3C8B7] font-semibold">
                             Mandatory For TMQC
                           </span>
                         </div>
                         <p className="text-[11px] text-[#6B5344]">
-                          Unedited clip recording the piece, packaging, serial tag, and holographic seal application.
+                          Record an unedited live clip of the piece, serial tag, and tamper seal directly with your camera.
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={handleAttachSamplePackingClip}
-                        className="px-3 py-1 rounded-full bg-[#EFE5D3] hover:bg-[#E3D8C4] text-[#352013] border border-[#D3C8B7] text-[11px] font-medium transition-colors cursor-pointer flex items-center gap-1.5"
-                      >
-                        <FileVideo className="w-3.5 h-3.5 text-[#B5613D]" />
-                        <span>Attach Sample Packing Clip</span>
-                      </button>
-                    </div>
+                    <span className="self-start sm:self-auto px-2.5 py-1 rounded-full bg-[#EAF0FF] text-[#0A22B8] border border-[#BFDBFE] text-[10px] font-mono font-bold uppercase tracking-wider whitespace-nowrap">
+                      In-Browser Live Recording
+                    </span>
                   </div>
 
-                  {packingVideo ? (
+                  {showVideoCamera ? (
+                    <LiveCameraCapture
+                      mode="video"
+                      label="Record Live Tamper-Seal Video"
+                      hint="Record piece, serial engraving, and seal application in one continuous clip."
+                      fileNamePrefix={`tmqc-seal-${sku.toLowerCase()}`}
+                      onCapture={(file, url) => handleLiveVideoCaptured(file, url)}
+                      onCancel={() => setShowVideoCamera(false)}
+                    />
+                  ) : packingVideo ? (
                     <div className="space-y-2">
                       <div className="relative rounded-xl overflow-hidden bg-[#352013] max-h-48">
                         <video
@@ -798,56 +776,68 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                           className="w-full h-44 object-cover"
                         />
                       </div>
-                      <div className="flex items-center justify-between text-xs pt-1">
+                      <div className="flex items-center justify-between text-xs pt-1 gap-2 flex-wrap">
                         <div className="flex items-center gap-2 text-[#384D35] font-mono text-[11px]">
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span className="truncate max-w-[240px] font-medium text-[#352013]">{packingVideo.fileName}</span>
-                          <span className="text-[#7A6252]">• Attached &amp; Ready for Admin TMQC</span>
+                          <span className="truncate max-w-[220px] font-medium text-[#352013]">{packingVideo.fileName}</span>
+                          <span className="text-[#7A6252]">• Live Recorded &amp; Ready</span>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setPackingVideo(null);
-                            setVideoFile(null);
-                          }}
-                          className="text-rose-700 hover:text-rose-900 text-[11px] hover:underline cursor-pointer flex items-center gap-1"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Remove Video</span>
-                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowPhotoCamera(false);
+                              setShowVideoCamera(true);
+                            }}
+                            className="text-[#0A22B8] hover:underline text-[11px] font-semibold cursor-pointer flex items-center gap-1"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>Re-record</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (packingVideo?.videoUrl?.startsWith('blob:')) {
+                                URL.revokeObjectURL(packingVideo.videoUrl);
+                              }
+                              setPackingVideo(null);
+                              setVideoFile(null);
+                            }}
+                            className="text-rose-700 hover:text-rose-900 text-[11px] hover:underline cursor-pointer flex items-center gap-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Remove Video</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ) : (
-                    <div
-                      onClick={() => videoInputRef.current?.click()}
-                      className="p-4 rounded-xl border border-dashed border-[#D3C8B7] hover:border-[#B5613D] bg-[#F3ECE0]/60 hover:bg-[#FBF9F5] transition-all cursor-pointer flex items-center justify-between gap-4"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowPhotoCamera(false);
+                        setShowVideoCamera(true);
+                      }}
+                      className="w-full p-4 rounded-xl border-2 border-dashed border-[#D3C8B7] hover:border-[#0A22B8] bg-[#F3ECE0]/60 hover:bg-[#EAF0FF]/40 transition-all cursor-pointer flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-[#FBF9F5] border border-[#D3C8B7] flex items-center justify-center text-[#384D35]">
-                          <Upload className="w-4 h-4" />
+                        <div className="w-9 h-9 rounded-full bg-[#EAF0FF] border border-[#BFDBFE] flex items-center justify-center text-[#0A22B8] shrink-0">
+                          <Video className="w-4 h-4" />
                         </div>
                         <div className="text-left">
                           <span className="font-semibold text-xs text-[#352013] block">
-                            Attach Tamper-Seal Video Clip (.mp4, .mov, max 100MB)
+                            Record Live Tamper-Seal Video via Camera
                           </span>
                           <span className="text-[11px] text-[#7A6252] block">
-                            Direct transmission to Admin Verification specialist queue
+                            Start &amp; stop live browser recording • Preview before confirming
                           </span>
                         </div>
                       </div>
-                      <span className="px-3.5 py-1.5 rounded-full bg-[#FBF9F5] border border-[#D3C8B7] text-xs font-medium text-[#352013] shadow-2xs">
-                        Browse Video
+                      <span className="px-3.5 py-1.5 rounded-full bg-[#0A22B8] text-white text-xs font-semibold shadow-2xs shrink-0">
+                        Open Camera
                       </span>
-                    </div>
+                    </button>
                   )}
-
-                  <input
-                    ref={videoInputRef}
-                    type="file"
-                    accept="video/*"
-                    onChange={handleVideoUpload}
-                    className="hidden"
-                  />
                 </div>
               </motion.div>
             )}

@@ -140,7 +140,7 @@ export const ApplicationStatusView: React.FC<ApplicationStatusViewProps> = ({
       {/* Top Header */}
       <header className="h-20 px-6 sm:px-10 bg-white border-b border-[#E6ECF5] flex items-center justify-between shrink-0 shadow-xs">
         <div className="max-w-3xl w-full mx-auto flex items-center justify-between">
-          <TrueMotionQCLogo variant="cobalt" showTagline={false} size="md" />
+          <TrueMotionQCLogo variant="cobalt" showTagline={true} size="md" />
           <button
             type="button"
             onClick={logout}

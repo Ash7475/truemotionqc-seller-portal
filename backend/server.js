@@ -26,6 +26,13 @@ import { db } from './db.js';
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+process.on('uncaughtException', (err) => {
+  console.error('[Backend Uncaught Exception]:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[Backend Unhandled Rejection]:', reason);
+});
+
 // ==========================================
 // CORS & MIDDLEWARE CONFIGURATION
 // ==========================================
@@ -905,6 +912,106 @@ app.post('/api/auth/verify-otp', async (req, res) => {
     });
   } catch (err) {
     console.error('Verify OTP error:', err);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// POST /api/auth/oauth: Fetch or auto-provision seller record for authenticated Google / Supabase OAuth users
+app.post('/api/auth/oauth', async (req, res) => {
+  try {
+    const { id, email, fullName, avatarUrl, accessToken } = req.body;
+    let verifiedUser = null;
+
+    if (accessToken && supabase?.auth?.getUser) {
+      try {
+        const { data } = await supabase.auth.getUser(accessToken);
+        if (data?.user) {
+          verifiedUser = data.user;
+        }
+      } catch (ignore) { }
+    }
+
+    const cleanEmail = (verifiedUser?.email || email || '').trim().toLowerCase();
+    const resolvedId = verifiedUser?.id || id || (cleanEmail ? `SELLER-OAUTH-${Date.now()}` : null);
+    const metaName =
+      verifiedUser?.user_metadata?.full_name ||
+      verifiedUser?.user_metadata?.name ||
+      fullName ||
+      (cleanEmail ? cleanEmail.split('@')[0] : 'Seller Atelier');
+    const metaAvatar =
+      verifiedUser?.user_metadata?.avatar_url ||
+      verifiedUser?.user_metadata?.picture ||
+      avatarUrl ||
+      '';
+
+    if (!cleanEmail) {
+      return res.status(400).json({ success: false, error: 'OAuth user email is required.' });
+    }
+
+    // 1. Check Supabase sellers table by id or email
+    let seller = null;
+    try {
+      if (resolvedId) {
+        const { data } = await supabase.from('sellers').select('*').eq('id', resolvedId).maybeSingle();
+        if (data) seller = data;
+      }
+      if (!seller) {
+        const { data } = await supabase.from('sellers').select('*').ilike('email', cleanEmail).maybeSingle();
+        if (data) seller = data;
+      }
+    } catch (ignore) { }
+
+    // 2. Check SQLite fallback
+    if (!seller) {
+      try {
+        if (resolvedId) seller = db.prepare('SELECT * FROM sellers WHERE id = ?').get(resolvedId);
+        if (!seller) seller = db.prepare('SELECT * FROM sellers WHERE LOWER(email) = ?').get(cleanEmail);
+      } catch (ignore) { }
+    }
+
+    // 3. Auto-initialize seller profile if none exists yet
+    if (!seller) {
+      const nowIso = new Date().toISOString();
+      const storeName = metaName.toLowerCase().includes('atelier') ? metaName : `${metaName} Atelier`;
+      const newSellerRow = {
+        id: resolvedId,
+        name: metaName,
+        store_name: storeName,
+        email: cleanEmail,
+        phone: verifiedUser?.phone || '',
+        avatar_url: metaAvatar,
+        kyc_status: 'NOT_SUBMITTED',
+        created_at: nowIso
+      };
+
+      try {
+        const { data: inserted } = await supabase.from('sellers').insert(newSellerRow).select().maybeSingle();
+        if (inserted) seller = inserted;
+      } catch (ignore) { }
+
+      if (!seller) {
+        try {
+          db.prepare(`
+            INSERT INTO sellers (id, sellerName, email, password, phone, fullName, avatarUrl, accountStatus, verificationStatus, kycStatus, submittedAt)
+            VALUES (?, ?, ?, '', ?, ?, ?, 'pending', 'NOT_SUBMITTED', 'NOT_SUBMITTED', ?)
+          `).run(resolvedId, storeName, cleanEmail, verifiedUser?.phone || '', metaName, metaAvatar, nowIso);
+          seller = db.prepare('SELECT * FROM sellers WHERE id = ?').get(resolvedId);
+        } catch (ignore) { }
+      }
+
+      seller = seller || newSellerRow;
+      await logActivity(resolvedId, 'Google OAuth Provisioned', `Initialized seller profile for ${cleanEmail}`, resolvedId);
+    }
+
+    const formatted = formatSeller(seller);
+    return res.json({
+      success: true,
+      user: formatted,
+      seller: formatted,
+      token: `tmqc_token_${formatted.id}`
+    });
+  } catch (err) {
+    console.error('OAuth login error:', err);
     return res.status(500).json({ success: false, error: err.message });
   }
 });

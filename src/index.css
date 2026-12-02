@@ -1,20 +1,11 @@
-@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Lobster&family=Pacifico&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Yellowtail&display=swap');
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@font-face {
-  font-family: 'Vintage Scripter';
-  src: url('/fonts/VintageScripter.ttf') format('truetype'),
-       url('/fonts/VintageScripter.otf') format('opentype');
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
-
 @theme {
-  --font-display: 'Vintage Scripter', 'Yellowtail', 'Lobster', cursive;
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', sans-serif;
+  --font-serif: 'Plus Jakarta Sans', sans-serif;
   --color-cobalt: #0A22B8;
   --color-cobalt-hover: #081B9A;
   --color-cobalt-dark: #071991;
@@ -25,8 +16,9 @@
 }
 
 @layer base {
+  html,
   body {
-    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: 'Plus Jakarta Sans', sans-serif;
     background-color: #F5F8FE;
     background-image: linear-gradient(to right, #E7EEF9 1px, transparent 1px), linear-gradient(to bottom, #E7EEF9 1px, transparent 1px);
     background-size: 36px 36px;
@@ -35,13 +27,13 @@
   }
 
   .font-display {
-    font-family: 'Vintage Scripter', 'Yellowtail', 'Lobster', cursive;
-    letter-spacing: 0.02em;
-    line-height: 1.35;
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
   }
 
   .font-serif {
-    font-family: 'Playfair Display', 'Cormorant Garamond', Georgia, Cambria, 'Times New Roman', Times, serif;
+    font-family: 'Plus Jakarta Sans', sans-serif;
   }
 
   .font-mono, [data-tabular="true"], .tabular-nums {
@@ -74,10 +66,10 @@
 
 /* Distinct Multi-Size Typographic Scale */
 .hero-title {
-  font-family: 'Vintage Scripter', 'Yellowtail', 'Lobster', cursive;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 1.875rem; /* 30px on mobile */
-  line-height: 1.35;
-  letter-spacing: 0.03em;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   margin-bottom: 0.75rem;
 }
 @media (min-width: 640px) {
@@ -88,10 +80,10 @@
 }
 
 .section-title {
-  font-family: 'Vintage Scripter', 'Yellowtail', 'Lobster', cursive;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 1.75rem; /* 28px */
-  line-height: 1.35;
-  letter-spacing: 0.03em;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   margin-bottom: 0.75rem;
 }
 @media (min-width: 640px) {
@@ -101,10 +93,10 @@
 }
 
 .card-title {
-  font-family: 'Vintage Scripter', 'Yellowtail', 'Lobster', cursive;
+  font-family: 'Plus Jakarta Sans', sans-serif;
   font-size: 1.25rem; /* 20px */
-  line-height: 1.35;
-  letter-spacing: 0.03em;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
   margin-bottom: 0.5rem;
 }
 
@@ -141,6 +133,27 @@
 }
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(10, 34, 184, 0.35);
+}
+
+/* Splash Screen Uniform Slanting Drift */
+@keyframes splash-slanting-drift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-splash-drift {
+  animation: splash-slanting-drift 40s linear infinite;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-splash-drift {
+    animation: none !important;
+  }
 }
 
 @media print {

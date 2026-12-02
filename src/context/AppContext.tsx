@@ -1,4 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
 import {
   SellerProfile,
   Product,
@@ -33,6 +35,7 @@ import {
   apiLogin,
   apiSendOtp,
   apiVerifyOtp,
+  apiOAuthLogin,
   apiSubmitKyc,
   apiSaveSellerKyc,
   apiGetKycStatus,
@@ -126,6 +129,7 @@ interface AppContextType {
   setPendingOtpSeller: (seller: SellerProfile | null) => void;
   login: (sellerId?: string, sellerProfile?: SellerProfile) => void;
   loginDemoSeller: () => void;
+  signInWithGoogle: () => Promise<{ success: boolean; error?: string }>;
   verifyCredentials: (email: string, password: string) => Promise<{ success: boolean; error?: string; user?: SellerProfile; devOtp?: string; requires2FA?: boolean }>;
   verifyLoginOtp: (otp: string, email?: string, sellerId?: string) => Promise<{ success: boolean; error?: string; user?: SellerProfile }>;
   resendLoginOtp: (email?: string, sellerId?: string) => Promise<{ success: boolean; error?: string; devOtp?: string }>;
@@ -378,8 +382,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [isVerifyingSession, setIsVerifyingSession] = useState<boolean>(() => {
-    return Boolean(localStorage.getItem(STORAGE_KEYS.ACTIVE_USER_ID));
+    const hasStored = Boolean(localStorage.getItem(STORAGE_KEYS.ACTIVE_USER_ID));
+    const hasOAuthHash =
+      typeof window !== 'undefined' &&
+      (window.location.hash.includes('access_token=') || window.location.search.includes('code='));
+    return hasStored || hasOAuthHash;
   });
+
+  const oauthSyncedUserRef = useRef<string | null>(null);
+  const oauthSyncInFlightRef = useRef<boolean>(false);
 
   // Navigation
   const [activeSection, _setActiveSection] = useState<NavSection>('dashboard');
@@ -469,19 +480,91 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setOrders([]);
     setApiEscrowSummary(null);
     setActiveSection('dashboard');
+    oauthSyncedUserRef.current = null;
+    if (supabase) {
+      void supabase.auth.signOut().catch(() => {});
+    }
   };
 
-  // Verify stored session against Supabase on app mount
+  // Verify stored session & listen for Supabase OAuth (Google) sessions on app mount
   useEffect(() => {
-    const storedId = localStorage.getItem(STORAGE_KEYS.ACTIVE_USER_ID);
-    if (!storedId) {
-      setIsVerifyingSession(false);
-      setIsLoggedIn(false);
-      setCurrentSellerId(null);
-      return;
-    }
+    let isMounted = true;
 
-    // Direct Instant Restore for Demo Seller Session
+    const syncOAuthSession = async (session: Session) => {
+      const user = session?.user;
+      if (!user || !isMounted) return;
+      if (oauthSyncedUserRef.current === user.id || oauthSyncInFlightRef.current) {
+        if (isMounted) setIsVerifyingSession(false);
+        return;
+      }
+
+      oauthSyncInFlightRef.current = true;
+      const email = (user.email || '').trim().toLowerCase();
+      const fullName =
+        user.user_metadata?.full_name ||
+        user.user_metadata?.name ||
+        (email ? email.split('@')[0] : 'Seller Atelier');
+      const avatarUrl =
+        user.user_metadata?.avatar_url ||
+        user.user_metadata?.picture ||
+        '/images/seller_avatar_portrait_1794326164878.jpg';
+
+      const storeName = fullName.toLowerCase().includes('atelier') ? fullName : `${fullName} Atelier`;
+      const fallbackProfile: SellerProfile = normalizeSeller({
+        id: user.id,
+        email,
+        fullName,
+        name: fullName,
+        sellerName: storeName,
+        storeName,
+        store_name: storeName,
+        avatarUrl,
+        avatar_url: avatarUrl,
+        kyc_status: 'NOT_SUBMITTED',
+        verification_status: 'NOT_SUBMITTED',
+        accountStatus: 'pending',
+        created_at: user.created_at || new Date().toISOString()
+      });
+
+      try {
+        let resolvedProfile = fallbackProfile;
+        try {
+          const res = await apiOAuthLogin({
+            id: user.id,
+            email,
+            fullName,
+            avatarUrl,
+            accessToken: session.access_token
+          });
+          if (res.success && (res.seller || res.user)) {
+            resolvedProfile = normalizeSeller(res.seller || res.user);
+          }
+        } catch (apiErr) {
+          console.warn('[AppContext] OAuth backend sync failed, using Google profile fallback:', apiErr);
+        }
+
+        if (!isMounted) return;
+        oauthSyncedUserRef.current = user.id;
+        login(resolvedProfile.id, resolvedProfile);
+
+        // Clean OAuth fragment/code params from URL cleanly once session is hydrated
+        if (
+          typeof window !== 'undefined' &&
+          (window.location.hash.includes('access_token=') || window.location.search.includes('code='))
+        ) {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      } finally {
+        oauthSyncInFlightRef.current = false;
+        if (isMounted) {
+          setIsVerifyingSession(false);
+        }
+      }
+    };
+
+    const storedId = localStorage.getItem(STORAGE_KEYS.ACTIVE_USER_ID);
+
+    // 1. Direct Instant Restore for Demo Seller Session
     if (storedId === DEMO_SELLER_ID) {
       setSellers([DEMO_SELLER_PROFILE]);
       setCurrentSellerId(DEMO_SELLER_ID);
@@ -494,8 +577,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    let isMounted = true;
-    const verifySession = async () => {
+    const initializeAuth = async () => {
+      // Check active Supabase OAuth session first (covers Google OAuth redirect returns)
+      if (supabase) {
+        try {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (!isMounted) return;
+          if (sessionData?.session?.user) {
+            await syncOAuthSession(sessionData.session);
+            return;
+          }
+        } catch (oauthErr) {
+          console.warn('[AppContext] Supabase getSession check failed:', oauthErr);
+        }
+      }
+
+      if (!storedId) {
+        if (isMounted) {
+          setIsVerifyingSession(false);
+          setIsLoggedIn(false);
+          setCurrentSellerId(null);
+        }
+        return;
+      }
+
       try {
         const res = await apiGetSellerById(storedId);
         if (!isMounted) return;
@@ -525,8 +630,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
 
-    verifySession();
-    return () => { isMounted = false; };
+    void initializeAuth();
+
+    let authSubscription: { unsubscribe: () => void } | null = null;
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (!isMounted) return;
+        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') && session?.user) {
+          void syncOAuthSession(session);
+        } else if (event === 'SIGNED_OUT' && oauthSyncedUserRef.current) {
+          oauthSyncedUserRef.current = null;
+          logout();
+        }
+      });
+      authSubscription = data.subscription;
+    }
+
+    return () => {
+      isMounted = false;
+      authSubscription?.unsubscribe();
+    };
   }, []);
 
   const refreshData = async () => {
@@ -768,6 +891,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActiveSection('dashboard');
     setActiveSubTab('all');
     logActivity(DEMO_SELLER_ID, 'Demo Session Active', 'Signed in to Ashwin Demo Atelier');
+  };
+
+  const signInWithGoogle = async (): Promise<{ success: boolean; error?: string }> => {
+    if (!supabase) {
+      return {
+        success: false,
+        error:
+          'Google sign-in requires VITE_SUPABASE_ANON_KEY in your .env file (Supabase Settings → API → anon public key).'
+      };
+    }
+
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin
+        }
+      });
+
+      if (error) {
+        return {
+          success: false,
+          error: error.message || 'Unable to sign in with Google.'
+        };
+      }
+
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        error: err?.message || 'Unable to connect to Google authentication.'
+      };
+    }
   };
 
   const verifyCredentials = async (
@@ -2407,6 +2563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPendingOtpSeller,
         login,
         loginDemoSeller,
+        signInWithGoogle,
         verifyCredentials,
         verifyLoginOtp,
         resendLoginOtp,
