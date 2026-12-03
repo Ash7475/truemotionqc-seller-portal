@@ -2682,7 +2682,7 @@ app.get('/api/health', (req, res) => {
   res.json({
     status: 'healthy',
     service: 'TrueMotion QC Seller Atelier API',
-    database: 'Supabase PostgreSQL (ahhjnszfisfyqdrcotph.supabase.co)',
+    database: `Supabase PostgreSQL (${SUPABASE_URL.replace(/^https?:\/\//, '')})`,
     storage: 'Supabase Storage Public Buckets (kyc-docs, product-photos, packing-videos)',
     supabaseUrl: SUPABASE_URL,
     timestamp: new Date().toISOString()

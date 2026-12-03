@@ -10,11 +10,11 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '.env') });
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
-export const SUPABASE_URL = process.env.SUPABASE_URL || 'https://ahhjnszfisfyqdrcotph.supabase.co';
+export const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
 export const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || 'your_secret_key_here';
 
-export const isPlaceholderKey = !SUPABASE_SERVICE_ROLE_KEY || 
-  SUPABASE_SERVICE_ROLE_KEY.includes('your_secret_key') || 
+export const isPlaceholderKey = !SUPABASE_SERVICE_ROLE_KEY ||
+  SUPABASE_SERVICE_ROLE_KEY.includes('your_secret_key') ||
   SUPABASE_SERVICE_ROLE_KEY === 'your_secret_key_here';
 
 if (isPlaceholderKey) {
@@ -169,7 +169,7 @@ export async function ensureBuckets() {
 }
 
 // Initial bucket setup attempt (non-blocking)
-ensureBuckets().catch(() => {});
+ensureBuckets().catch(() => { });
 
 export default supabase;
 

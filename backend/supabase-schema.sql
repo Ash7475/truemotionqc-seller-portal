@@ -1,7 +1,7 @@
 -- ==========================================================
 -- TruemotionQC Seller Atelier - Supabase PostgreSQL Schema
--- Run this script in the Supabase SQL Editor:
--- https://supabase.com/dashboard/project/ahhjnszfisfyqdrcotph/sql
+-- Run this script in your Supabase project's SQL Editor:
+-- https://supabase.com/dashboard/project/rvvoacvmyhutrqnfwaep/sql
 -- ==========================================================
 
 -- 1. SELLERS TABLE
