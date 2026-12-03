@@ -111,10 +111,12 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
   const [showPhotoCamera, setShowPhotoCamera] = useState(false);
   const [showVideoCamera, setShowVideoCamera] = useState(false);
 
+  const sellerEmail = (currentSeller?.email || '').trim().toLowerCase();
   const isDemoSession =
     currentSeller?.id === 'seller-demo-ashwin' ||
-    (currentSeller?.email || '').trim().toLowerCase() === 'demo.seller@truemotionqc.in';
-  const canLoadDemoAssets = isDemoSession;
+    sellerEmail === 'demo.seller@truemotionqc.in';
+  const canLoadDemoAssets =
+    isDemoSession || sellerEmail === 'saravank867@gmail.com';
 
   // Revoke any temporary blob URL created for live video preview on unmount
   useEffect(() => {
