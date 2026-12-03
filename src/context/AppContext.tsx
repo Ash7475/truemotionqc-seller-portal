@@ -177,6 +177,9 @@ interface AppContextType {
   toggleSidebar: () => void;
   openAddProductWizard: boolean;
   setOpenAddProductWizard: (open: boolean) => void;
+  toastMessage: string | null;
+  toastVariant: 'success' | 'warning' | 'error';
+  showToast: (message: string, variant?: 'success' | 'warning' | 'error') => void;
 
   // Data Collections (Scoped to Current Seller)
   products: Product[];
@@ -186,7 +189,7 @@ interface AppContextType {
   activityLogs: ActivityLog[];
 
   // Product Actions
-  addProduct: (productOrFormData: FormData | Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'sellerId'>) => Promise<{ success: boolean; product?: Product; error?: string }>;
+  addProduct: (productOrFormData: FormData | Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'sellerId'>) => Promise<{ success: boolean; product?: Product; error?: string; warning?: string }>;
   updateProduct: (id: string, updates: Partial<Product>) => void;
   archiveProduct: (id: string) => void;
   restoreProduct: (id: string) => void;
@@ -313,6 +316,52 @@ const compactProductsForStorage = (items: Product[]): Product[] =>
     };
   });
 
+const getLocalProductCacheKey = (sellerId: string) => `tmqc_local_products_${sellerId}`;
+
+const loadLocalPublishedProducts = (sellerId: string): Product[] => {
+  try {
+    const raw = localStorage.getItem(getLocalProductCacheKey(sellerId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.map(normalizeProduct) : [];
+  } catch {
+    return [];
+  }
+};
+
+const saveLocalPublishedProducts = (sellerId: string, items: Product[]) => {
+  try {
+    const compacted = compactProductsForStorage(items);
+    safeSetStorageItem(getLocalProductCacheKey(sellerId), JSON.stringify(compacted));
+  } catch {
+    // ignore quota errors
+  }
+};
+
+const mergeProducts = (primary: Product[], secondary: Product[]): Product[] => {
+  const seen = new Set<string>();
+  const result: Product[] = [];
+  for (const item of [...secondary, ...primary]) {
+    if (!item) continue;
+    const key = item.id || item.sku;
+    if (key && seen.has(key)) continue;
+    if (key) seen.add(key);
+    result.push(item);
+  }
+  return result;
+};
+
+const isSafeJsonUrl = (val: unknown): val is string => {
+  if (typeof val !== 'string') return false;
+  const trimmed = val.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('blob:')) return false;
+  if (trimmed.startsWith('data:')) {
+    return trimmed.length <= 32000;
+  }
+  return trimmed.startsWith('http://') || trimmed.startsWith('https://') || trimmed.startsWith('/images/');
+};
+
 const safeParseStorage = <T,>(key: string, fallback: T): T => {
   try {
     const saved = localStorage.getItem(key);
@@ -405,6 +454,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState<boolean>(false);
   const [openAddProductWizard, setOpenAddProductWizard] = useState<boolean>(false);
+  const [toastState, setToastState] = useState<{ message: string; variant: 'success' | 'warning' | 'error' } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = (message: string, variant: 'success' | 'warning' | 'error' = 'success') => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastState({ message, variant });
+    toastTimerRef.current = setTimeout(() => {
+      setToastState(null);
+    }, 5000);
+  };
 
   // Core Collections (Strictly Live from Supabase / Backend, No localStorage fallback)
   const [products, setProducts] = useState<Product[]>(() => {
@@ -528,19 +587,107 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       try {
         let resolvedProfile = fallbackProfile;
-        try {
-          const res = await apiOAuthLogin({
-            id: user.id,
-            email,
-            fullName,
-            avatarUrl,
-            accessToken: session.access_token
-          });
-          if (res.success && (res.seller || res.user)) {
-            resolvedProfile = normalizeSeller(res.seller || res.user);
+        let syncedFromSupabase = false;
+
+        if (supabase) {
+          try {
+            const { data: existingProfile, error: fetchErr } = await supabase
+              .from('seller_profiles')
+              .select('*')
+              .eq('id', user.id)
+              .maybeSingle();
+
+            if (!fetchErr && existingProfile) {
+              resolvedProfile = normalizeSeller(existingProfile);
+              syncedFromSupabase = true;
+            } else {
+              const nowIso = new Date().toISOString();
+              const upsertPayload = {
+                id: user.id,
+                email,
+                full_name: fullName,
+                store_name: storeName,
+                avatar_url: avatarUrl,
+                kyc_status: 'NOT_SUBMITTED',
+                updated_at: nowIso
+              };
+
+              let { data: upsertedProfile, error: upsertErr } = await supabase
+                .from('seller_profiles')
+                .upsert(upsertPayload, { onConflict: 'id' })
+                .select()
+                .maybeSingle();
+
+              if (upsertErr) {
+                console.warn('[AppContext] Full seller_profiles upsert note, trying minimal fields:', upsertErr.message);
+                const retry = await supabase
+                  .from('seller_profiles')
+                  .upsert({ id: user.id, email }, { onConflict: 'id' })
+                  .select()
+                  .maybeSingle();
+                upsertedProfile = retry.data;
+                upsertErr = retry.error;
+              }
+
+              if (!upsertErr && upsertedProfile) {
+                resolvedProfile = normalizeSeller({
+                  ...fallbackProfile,
+                  ...upsertedProfile
+                });
+                syncedFromSupabase = true;
+              }
+            }
+          } catch (profileErr) {
+            console.warn('[AppContext] Supabase seller_profiles sync note:', profileErr);
           }
-        } catch (apiErr) {
-          console.warn('[AppContext] OAuth backend sync failed, using Google profile fallback:', apiErr);
+
+          // Load existing products & orders for the authenticated Google user immediately
+          try {
+            const [prodQuery, ordQuery] = await Promise.all([
+              supabase
+                .from('products')
+                .select('*')
+                .eq('seller_id', user.id)
+                .order('created_at', { ascending: false }),
+              supabase
+                .from('orders')
+                .select('*')
+                .eq('seller_id', user.id)
+                .order('created_at', { ascending: false })
+            ]);
+
+            if (isMounted) {
+              const localCached = loadLocalPublishedProducts(user.id);
+              const remoteProds = Array.isArray(prodQuery.data)
+                ? prodQuery.data.map(normalizeProduct)
+                : [];
+              if (remoteProds.length > 0 || localCached.length > 0) {
+                setProducts(mergeProducts(remoteProds, localCached));
+              }
+              if (Array.isArray(ordQuery.data)) {
+                setOrders(ordQuery.data.map(normalizeOrder));
+              }
+            }
+          } catch (dataErr) {
+            console.warn('[AppContext] Initial Google OAuth catalog fetch note:', dataErr);
+          }
+        }
+
+        if (!syncedFromSupabase) {
+          try {
+            const res = await apiOAuthLogin({
+              id: user.id,
+              email,
+              fullName,
+              avatarUrl,
+              accessToken: session.access_token
+            });
+            if (res.success && (res.seller || res.user)) {
+              resolvedProfile = normalizeSeller(res.seller || res.user);
+            }
+          } catch (apiErr) {
+            console.warn('[AppContext] OAuth backend sync failed, using Google profile fallback:', apiErr);
+          }
         }
 
         if (!isMounted) return;
@@ -568,7 +715,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (storedId === DEMO_SELLER_ID) {
       setSellers([DEMO_SELLER_PROFILE]);
       setCurrentSellerId(DEMO_SELLER_ID);
-      setProducts(DEMO_PRODUCTS);
+      const localDemoExtras = loadLocalPublishedProducts(DEMO_SELLER_ID);
+      setProducts(mergeProducts(DEMO_PRODUCTS, localDemoExtras));
       setOrders(DEMO_ORDERS);
       setWithdrawals(DEMO_WITHDRAWALS);
       setApiEscrowSummary(DEMO_ESCROW_SUMMARY);
@@ -602,19 +750,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       try {
-        const res = await apiGetSellerById(storedId);
+        let liveSeller: SellerProfile | null = null;
+        if (supabase) {
+          try {
+            const { data: supaProfile } = await supabase
+              .from('seller_profiles')
+              .select('*')
+              .eq('id', storedId)
+              .maybeSingle();
+            if (supaProfile) {
+              liveSeller = normalizeSeller(supaProfile);
+            }
+          } catch { }
+        }
+
+        if (!liveSeller) {
+          const res = await apiGetSellerById(storedId);
+          if (res.success && (res.seller || res.user)) {
+            liveSeller = normalizeSeller(res.seller || res.user);
+          }
+        }
+
         if (!isMounted) return;
 
-        if (res.success && (res.seller || res.user)) {
-          const liveSeller = normalizeSeller(res.seller || res.user);
+        if (liveSeller) {
+          const resolvedSeller = liveSeller;
           setSellers(prev => {
-            const exists = prev.some(s => s.id === liveSeller.id);
+            const exists = prev.some(s => s.id === resolvedSeller.id);
             if (exists) {
-              return prev.map(s => s.id === liveSeller.id ? { ...s, ...liveSeller } : s);
+              return prev.map(s => s.id === resolvedSeller.id ? { ...s, ...resolvedSeller } : s);
             }
-            return [liveSeller, ...prev];
+            return [resolvedSeller, ...prev];
           });
-          setCurrentSellerId(liveSeller.id);
+          setCurrentSellerId(resolvedSeller.id);
           setIsLoggedIn(true);
         } else {
           console.warn('[AppContext] Stored seller not found in Supabase. Clearing session.');
@@ -660,22 +828,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
     if (currentSellerId === DEMO_SELLER_ID) {
-      setProducts(prev => (prev.length > 0 ? prev : DEMO_PRODUCTS));
+      const localDemoExtras = loadLocalPublishedProducts(DEMO_SELLER_ID);
+      setProducts(prev => mergeProducts(prev.length > 0 ? prev : DEMO_PRODUCTS, localDemoExtras));
       setOrders(prev => (prev.length > 0 ? prev : DEMO_ORDERS));
       setApiEscrowSummary(DEMO_ESCROW_SUMMARY);
       return;
     }
     try {
       const activeId = currentSellerId;
-      const [prodRes, ordRes, escrowRes] = await Promise.all([
+      const [supaProdsRes, supaOrdersRes, prodRes, ordRes, escrowRes] = await Promise.all([
+        supabase
+          ? supabase.from('products').select('*').eq('seller_id', activeId).order('created_at', { ascending: false })
+          : Promise.resolve({ data: null, error: null }),
+        supabase
+          ? supabase.from('orders').select('*').eq('seller_id', activeId).order('created_at', { ascending: false })
+          : Promise.resolve({ data: null, error: null }),
         apiGetProducts(activeId),
         apiGetOrders(activeId),
         apiGetEscrowSummary(activeId)
       ]);
-      if (prodRes.success && Array.isArray(prodRes.products)) {
-        setProducts(prodRes.products.filter(p => p.id !== 'prod-007' && p.id !== 'prod-008').map(normalizeProduct));
+      const localCached = loadLocalPublishedProducts(activeId);
+      let remoteProducts: Product[] = [];
+      if (supabase && !supaProdsRes.error && Array.isArray(supaProdsRes.data)) {
+        remoteProducts = supaProdsRes.data.map(normalizeProduct);
+      } else if (prodRes.success && Array.isArray(prodRes.products)) {
+        remoteProducts = prodRes.products.filter(p => p.id !== 'prod-007' && p.id !== 'prod-008').map(normalizeProduct);
       }
-      if (ordRes.success && Array.isArray(ordRes.orders)) {
+      if (remoteProducts.length > 0 || localCached.length > 0) {
+        setProducts(mergeProducts(remoteProducts, localCached));
+      }
+      if (supabase && !supaOrdersRes.error && Array.isArray(supaOrdersRes.data)) {
+        setOrders(supaOrdersRes.data.map(normalizeOrder));
+      } else if (ordRes.success && Array.isArray(ordRes.orders)) {
         setOrders(ordRes.orders.map(normalizeOrder));
       }
       if (escrowRes.success && escrowRes.summary) {
@@ -714,7 +898,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let isMounted = true;
     const syncBackend = async () => {
       try {
-        const [prodRes, ordRes, escrowRes, kycRes, profileRes] = await Promise.all([
+        const [supaProdsRes, supaOrdersRes, supaProfileRes, prodRes, ordRes, escrowRes, kycRes, profileRes] = await Promise.all([
+          supabase
+            ? supabase.from('products').select('*').eq('seller_id', activeId).order('created_at', { ascending: false })
+            : Promise.resolve({ data: null, error: null }),
+          supabase
+            ? supabase.from('orders').select('*').eq('seller_id', activeId).order('created_at', { ascending: false })
+            : Promise.resolve({ data: null, error: null }),
+          supabase
+            ? supabase.from('seller_profiles').select('*').eq('id', activeId).maybeSingle()
+            : Promise.resolve({ data: null, error: null }),
           apiGetProducts(activeId),
           apiGetOrders(activeId),
           apiGetEscrowSummary(activeId),
@@ -724,11 +917,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         if (!isMounted) return;
 
-        if (prodRes.success && Array.isArray(prodRes.products)) {
-          setProducts(prodRes.products.filter(p => p.id !== 'prod-007' && p.id !== 'prod-008').map(normalizeProduct));
+        const localCached = loadLocalPublishedProducts(activeId);
+        let remoteProducts: Product[] = [];
+        if (supabase && !supaProdsRes.error && Array.isArray(supaProdsRes.data)) {
+          remoteProducts = supaProdsRes.data.map(normalizeProduct);
+        } else if (prodRes.success && Array.isArray(prodRes.products)) {
+          remoteProducts = prodRes.products.filter(p => p.id !== 'prod-007' && p.id !== 'prod-008').map(normalizeProduct);
+        }
+        if (remoteProducts.length > 0 || localCached.length > 0) {
+          setProducts(mergeProducts(remoteProducts, localCached));
         }
 
-        if (ordRes.success && Array.isArray(ordRes.orders)) {
+        if (supabase && !supaOrdersRes.error && Array.isArray(supaOrdersRes.data)) {
+          setOrders(supaOrdersRes.data.map(normalizeOrder));
+        } else if (ordRes.success && Array.isArray(ordRes.orders)) {
           setOrders(ordRes.orders.map(normalizeOrder));
         }
 
@@ -736,7 +938,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setApiEscrowSummary(escrowRes.summary);
         }
 
-        if (profileRes.success && profileRes.seller) {
+        if (supabase && !supaProfileRes.error && supaProfileRes.data) {
+          const normalizedSupaSeller = normalizeSeller(supaProfileRes.data);
+          setSellers(prev => {
+            const exists = prev.some(s => s.id === normalizedSupaSeller.id);
+            if (exists) {
+              return prev.map(s => s.id === normalizedSupaSeller.id ? { ...s, ...normalizedSupaSeller } : s);
+            }
+            return [...prev, normalizedSupaSeller];
+          });
+        } else if (profileRes.success && profileRes.seller) {
           setSellers(prev => {
             const exists = prev.some(s => s.id === profileRes.seller!.id);
             if (exists) {
@@ -792,8 +1003,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Current Seller Object (Strictly matched to activeUserId)
   const currentSeller = currentSellerId ? sellers.find(s => s.id === currentSellerId) || null : null;
 
-  // Filtered collections strictly isolated by activeUserId (sellerId === currentSellerId)
-  const sellerProducts = currentSellerId ? products.filter(p => p.sellerId === currentSellerId) : [];
+  // Filtered collections strictly isolated by activeUserId (supports Google OAuth UUIDs & Demo IDs)
+  const activeSellerIds = React.useMemo(
+    () =>
+      new Set(
+        [currentSellerId, currentSeller?.id]
+          .filter(Boolean)
+          .map((v) => String(v).trim().toLowerCase())
+      ),
+    [currentSellerId, currentSeller?.id]
+  );
+
+  const sellerProducts = activeSellerIds.size > 0
+    ? products.filter((p) => {
+        const pid = String(p.sellerId || p.seller_id || '').trim().toLowerCase();
+        return !pid || activeSellerIds.has(pid);
+      })
+    : [];
   const sellerOrders = currentSellerId ? orders.filter(o => o.sellerId === currentSellerId) : [];
   const sellerDisputes = currentSellerId ? disputes.filter(d => d.sellerId === currentSellerId) : [];
   const sellerNotifications = currentSellerId ? notifications.filter(n => n.sellerId === currentSellerId) : [];
@@ -881,7 +1107,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPendingOtpSeller(null);
     setSellers(prev => [DEMO_SELLER_PROFILE, ...prev.filter(s => s.id !== DEMO_SELLER_ID)]);
     setCurrentSellerId(DEMO_SELLER_ID);
-    setProducts(DEMO_PRODUCTS);
+    const localDemoExtras = loadLocalPublishedProducts(DEMO_SELLER_ID);
+    setProducts(mergeProducts(DEMO_PRODUCTS, localDemoExtras));
     setOrders(DEMO_ORDERS);
     setWithdrawals(DEMO_WITHDRAWALS);
     setApiEscrowSummary(DEMO_ESCROW_SUMMARY);
@@ -1186,6 +1413,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!currentSellerId) return;
     setSellers(prev => prev.map(s => s.id === currentSellerId ? { ...s, ...updated } : s));
     logActivity(currentSellerId, 'Profile Updated', 'Seller profile details and atelier contact settings modified');
+    if (supabase && currentSellerId !== DEMO_SELLER_ID) {
+      const targetEmail = updated.email || currentSeller?.email || `${currentSellerId}@atelier-truemotion.com`;
+      const upsertFields: Record<string, any> = {
+        id: currentSellerId,
+        email: targetEmail,
+        updated_at: new Date().toISOString()
+      };
+      if (updated.fullName) upsertFields.full_name = updated.fullName;
+      if (updated.sellerName) upsertFields.store_name = updated.sellerName;
+      if (updated.avatarUrl) upsertFields.avatar_url = updated.avatarUrl;
+      if (updated.bankInstitution) upsertFields.bank_name = updated.bankInstitution;
+      if (updated.accountHolderName) upsertFields.account_holder_name = updated.accountHolderName;
+      if (updated.ifscCode) upsertFields.ifsc_code = updated.ifscCode;
+
+      void Promise.resolve(
+        supabase.from('seller_profiles').upsert(upsertFields, { onConflict: 'id' })
+      ).catch((err) => {
+        console.warn('[updateSellerProfile] Supabase upsert note:', err);
+      });
+    }
   };
 
   const submitSellerOnboarding = async (payload: SellerOnboardingPayload): Promise<boolean> => {
@@ -1201,10 +1448,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanAccount = (payload.accountNumber || '').replace(/\D/g, '') || '50100234567890';
 
     let res: KycSubmitResponse | null = null;
-    try {
-      res = await apiSubmitKyc(payload, targetSellerId);
-    } catch (apiErr: any) {
-      console.warn('Backend KYC multipart submission error, trying JSON fallback:', apiErr?.message);
+    if (supabase && targetSellerId !== DEMO_SELLER_ID) {
+      try {
+        const activeEmail = currentSeller?.email || `${targetSellerId}@atelier-truemotion.com`;
+        const fullUpsert = {
+          id: targetSellerId,
+          email: activeEmail,
+          full_name: payload.fullLegalName.trim(),
+          store_name: payload.businessName.trim() || currentSeller?.sellerName || 'Seller Atelier',
+          pan_number: cleanPan,
+          gstin: cleanGstin || null,
+          aadhaar_masked: cleanAadhaar ? `•••• •••• ${cleanAadhaar.slice(-4)}` : null,
+          bank_name: payload.bankName.trim(),
+          account_holder_name: payload.accountHolderName.trim() || payload.fullLegalName.trim(),
+          account_number: cleanAccount,
+          ifsc_code: cleanIfsc,
+          kyc_status: 'UNDER_REVIEW',
+          updated_at: submittedAt
+        };
+
+        let { data: upsertedRow, error: upsertErr } = await supabase
+          .from('seller_profiles')
+          .upsert(fullUpsert, { onConflict: 'id' })
+          .select()
+          .maybeSingle();
+
+        if (upsertErr) {
+          console.warn('[submitSellerOnboarding] Full seller_profiles upsert fallback:', upsertErr.message);
+          const coreRetry = await supabase
+            .from('seller_profiles')
+            .upsert(
+              {
+                id: targetSellerId,
+                email: activeEmail,
+                full_name: payload.fullLegalName.trim(),
+                store_name: payload.businessName.trim() || currentSeller?.sellerName || 'Seller Atelier',
+                kyc_status: 'UNDER_REVIEW',
+                updated_at: submittedAt
+              },
+              { onConflict: 'id' }
+            )
+            .select()
+            .maybeSingle();
+          upsertedRow = coreRetry.data;
+          upsertErr = coreRetry.error;
+        }
+
+        if (!upsertErr) {
+          res = {
+            success: true,
+            user: normalizeSeller(upsertedRow || fullUpsert)
+          };
+        }
+      } catch (supaErr: any) {
+        console.warn('[submitSellerOnboarding] Supabase seller_profiles upsert error:', supaErr?.message);
+      }
+    }
+
+    if (!res || !res.success) {
+      try {
+        res = await apiSubmitKyc(payload, targetSellerId);
+      } catch (apiErr: any) {
+        console.warn('Backend KYC multipart submission error, trying JSON fallback:', apiErr?.message);
+      }
     }
 
     if (!res || !res.success) {
@@ -1334,6 +1640,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetId = sellerId || currentSellerId;
     if (!targetId) return null;
     try {
+      if (supabase && targetId !== DEMO_SELLER_ID) {
+        const { data: supaProfile, error } = await supabase
+          .from('seller_profiles')
+          .select('*')
+          .eq('id', targetId)
+          .maybeSingle();
+        if (!error && supaProfile) {
+          const updated = normalizeSeller(supaProfile);
+          setSellers(prev => prev.map(s => s.id === targetId ? { ...s, ...updated } : s));
+          if (updated.kycStatus === 'VERIFIED' || updated.verificationStatus === 'VERIFIED' || updated.kycStatus === 'APPROVED' || updated.verificationStatus === 'APPROVED') {
+            setActiveSection('dashboard');
+          }
+          return updated;
+        }
+      }
       const res = await apiGetSellerById(targetId);
       if (res.success && res.seller) {
         const updated = normalizeSeller(res.seller);
@@ -1564,98 +1885,400 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addProduct = async (
     prodDataOrFormData: FormData | Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'sellerId'>
-  ): Promise<{ success: boolean; product?: Product; error?: string }> => {
+  ): Promise<{ success: boolean; product?: Product; error?: string; warning?: string }> => {
     try {
       const activeSellerId = currentSellerId || currentSeller?.id;
       if (!activeSellerId) {
         return { success: false, error: 'No active authenticated seller session found.' };
       }
 
-      // Handle Demo Seller in-memory creation without hitting database
-      if (activeSellerId === DEMO_SELLER_ID) {
-        const prodData = prodDataOrFormData instanceof FormData ? {} : (prodDataOrFormData as any);
-        const newProduct: Product = {
-          id: `demo-prod-${Date.now()}`,
-          sku: prodData.sku || `TM-DEMO-${Math.floor(1000 + Math.random() * 9000)}`,
-          name: prodData.name || prodData.title || 'Demo Horology Piece',
-          title: prodData.name || prodData.title || 'Demo Horology Piece',
-          category: prodData.category || 'Watches',
-          price: Number(prodData.price) || 125000,
-          stock: Number(prodData.stock) || 3,
-          lowStockThreshold: Number(prodData.lowStockThreshold) || 1,
-          description: prodData.description || 'Artisanal demo timepiece created in sandbox atelier.',
-          status: 'active',
-          verificationStatus: 'approved',
-          images: prodData.images || ['/images/product_burgundy_watch.jpg'],
-          specs: prodData.specs || { brand: 'Ashwin Horlogerie' },
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          sellerId: DEMO_SELLER_ID,
-        };
-        setProducts(prev => [newProduct, ...prev]);
-        logActivity(DEMO_SELLER_ID, 'Product Listed', `Listed demo item: ${newProduct.name}`, newProduct.sku);
-        return { success: true, product: newProduct };
+      const isForm = typeof FormData !== 'undefined' && prodDataOrFormData instanceof FormData;
+      const getString = (key: string, fallback = '') => {
+        if (isForm) {
+          const v = (prodDataOrFormData as FormData).get(key);
+          return typeof v === 'string' ? v : fallback;
+        }
+        const v = (prodDataOrFormData as any)[key];
+        return typeof v === 'string' ? v : v != null ? String(v) : fallback;
+      };
+
+      const title = (getString('title') || getString('name')).trim();
+      const category = (getString('category', 'Watches') || 'Watches') as ProductCategory;
+      const sku = getString('sku', `TM-${Date.now().toString().slice(-6)}`).trim();
+      const price = Number(getString('price', '0')) || 0;
+      const stock = Math.max(0, Number(getString('stock', '1')) || 1);
+      const lowStockThreshold = Math.max(1, Number(getString('lowStockThreshold', '2')) || 2);
+      const description =
+        getString('description').trim() ||
+        `Certified authentic ${category.toLowerCase()} curated exclusively for TrueMotion QC verified marketplace.`;
+
+      if (!title || price <= 0) {
+        return { success: false, error: 'Product title and a valid price greater than 0 are required.' };
       }
 
-      let res;
-
-      if (typeof FormData !== 'undefined' && prodDataOrFormData instanceof FormData) {
-        res = await apiCreateProduct(prodDataOrFormData, activeSellerId);
-      } else {
-        const prodData = prodDataOrFormData as Omit<Product, 'id' | 'createdAt' | 'updatedAt' | 'sellerId'>;
-        const formData = new FormData();
-        formData.append('title', prodData.name || '');
-        formData.append('name', prodData.name || '');
-        formData.append('sku', prodData.sku || '');
-        formData.append('category', prodData.category || 'Watches');
-        formData.append('price', String(prodData.price || 0));
-        formData.append('stock', String(prodData.stock || 1));
-        formData.append('lowStockThreshold', String(prodData.lowStockThreshold || 1));
-        formData.append('description', prodData.description || '');
-        formData.append('seller_id', activeSellerId);
-        formData.append('sellerId', activeSellerId);
-        if (prodData.specs) formData.append('specs', JSON.stringify(prodData.specs));
-        if (prodData.images) formData.append('images', JSON.stringify(prodData.images));
-        if (prodData.anglePhotos) formData.append('macroPhotos', JSON.stringify(Object.values(prodData.anglePhotos).filter(Boolean)));
-        res = await apiCreateProduct(formData, activeSellerId);
+      let parsedSpecs: any = {};
+      try {
+        const rawSpecs = isForm ? getString('specs', '{}') : (prodDataOrFormData as any).specs;
+        parsedSpecs = typeof rawSpecs === 'string' ? JSON.parse(rawSpecs) : rawSpecs || {};
+      } catch {
+        parsedSpecs = {};
       }
 
-      if (res.success && res.product) {
-        const normalized = normalizeProduct(res.product);
-        setProducts(prev => {
-          const exists = prev.some(p => p.id === normalized.id || p.sku === normalized.sku);
-          if (exists) {
-            return prev.map(p => (p.id === normalized.id || p.sku === normalized.sku) ? { ...p, ...normalized } : p);
+      const incomingId = getString('id').trim();
+      const binaryPhotoFiles: File[] = [];
+      const rawSampleUrls: string[] = [];
+      let rawVideoFile: File | null = null;
+      const rawTamperVideoUrl = getString('tamperVideoUrl').trim();
+      const rawVideoUrl = rawTamperVideoUrl || getString('conditionVideoUrl').trim();
+
+      const pushUniqueUrl = (u: string) => {
+        const trimmed = u.trim();
+        if (trimmed && !rawSampleUrls.includes(trimmed)) {
+          rawSampleUrls.push(trimmed);
+        }
+      };
+
+      if (isForm) {
+        const fd = prodDataOrFormData as FormData;
+        try {
+          const qpRaw = getString('qcPhotos', '[]');
+          const qpArr = JSON.parse(qpRaw);
+          if (Array.isArray(qpArr)) {
+            qpArr.forEach((u) => {
+              if (typeof u === 'string') pushUniqueUrl(u);
+            });
           }
-          return [normalized, ...prev];
+        } catch { }
+        fd.getAll('macroPhotos').forEach((entry) => {
+          if (typeof File !== 'undefined' && entry instanceof File) {
+            binaryPhotoFiles.push(entry);
+          } else if (typeof entry === 'string') {
+            pushUniqueUrl(entry);
+          }
         });
+        try {
+          const spRaw = getString('samplePhotos', '[]');
+          const spArr = JSON.parse(spRaw);
+          if (Array.isArray(spArr)) {
+            spArr.forEach((u) => {
+              if (typeof u === 'string') pushUniqueUrl(u);
+            });
+          }
+        } catch { }
+        const cv = fd.get('conditionVideo');
+        if (typeof File !== 'undefined' && cv instanceof File) {
+          rawVideoFile = cv;
+        }
+      } else {
+        const obj = prodDataOrFormData as any;
+        if (Array.isArray(obj.qc_photos)) {
+          obj.qc_photos.forEach((u: any) => {
+            if (typeof u === 'string') pushUniqueUrl(u);
+          });
+        }
+        if (Array.isArray(obj.images)) {
+          obj.images.forEach((u: any) => {
+            if (typeof u === 'string') pushUniqueUrl(u);
+          });
+        }
+        if (obj.anglePhotos && typeof obj.anglePhotos === 'object') {
+          Object.values(obj.anglePhotos).forEach((u: any) => {
+            if (typeof u === 'string') pushUniqueUrl(u);
+          });
+        }
+      }
 
-        logActivity(
+      // Filter safe URLs for JSON bodies (strip huge base64 strings & ephemeral blob URLs)
+      const safeJsonPhotos = rawSampleUrls.filter(isSafeJsonUrl);
+      const fallbackImg = getCategoryFallbackImage(category);
+      const previewImages =
+        safeJsonPhotos.length > 0
+          ? safeJsonPhotos
+          : rawSampleUrls.filter((u) => typeof u === 'string' && u.trim().length > 0);
+
+      const safeVideoUrl = isSafeJsonUrl(rawVideoUrl) ? rawVideoUrl : null;
+      const nowIso = new Date().toISOString();
+      const optimisticId = incomingId || (activeSellerId === DEMO_SELLER_ID ? `demo-prod-${Date.now()}` : `prod-${Date.now()}`);
+
+      // Build optimistic product & immediately prepend to React state + localStorage so it is never lost on navigation
+      const optimisticProduct: Product = normalizeProduct({
+        id: optimisticId,
+        sku,
+        name: title,
+        title,
+        category,
+        brand: getString('brand') || parsedSpecs.brand || (activeSellerId === DEMO_SELLER_ID ? 'Ashwin Demo Atelier' : 'Atelier Heritage'),
+        condition: getString('condition') || parsedSpecs.condition || 'Brand New In Box',
+        price,
+        stock,
+        lowStockThreshold,
+        description,
+        status: 'active',
+        verificationStatus: 'submitted',
+        qc_photos: previewImages.length > 0 ? previewImages : [fallbackImg],
+        qcPhotos: previewImages.length > 0 ? previewImages : [fallbackImg],
+        images: previewImages.length > 0 ? previewImages : [fallbackImg],
+        macroPhotos: safeJsonPhotos.length > 0 ? safeJsonPhotos : [fallbackImg],
+        tamper_video_url: safeVideoUrl || rawVideoUrl || null,
+        tamperVideoUrl: safeVideoUrl || rawVideoUrl || null,
+        conditionVideoUrl: safeVideoUrl || rawVideoUrl || null,
+        packingVideo:
+          safeVideoUrl || rawVideoUrl
+            ? {
+                fileName: rawVideoFile?.name || `TM-DEMO-SEAL-${sku}.mp4`,
+                videoUrl: safeVideoUrl || rawVideoUrl,
+                uploadedAt: nowIso,
+                source: activeSellerId === DEMO_SELLER_ID ? 'demo_sample' : 'live_camera',
+                duration: activeSellerId === DEMO_SELLER_ID ? '0:08' : undefined
+              }
+            : null,
+        specs: parsedSpecs,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+        sellerId: activeSellerId,
+        seller_id: activeSellerId
+      });
+
+      // Optimistically prepend immediately before any async network call
+      setProducts((prev) => [optimisticProduct, ...prev.filter((p) => p.id !== optimisticProduct.id)]);
+      saveLocalPublishedProducts(
+        activeSellerId,
+        mergeProducts([optimisticProduct], loadLocalPublishedProducts(activeSellerId))
+      );
+
+      // 1. Handle Demo Seller cleanly with full localStorage persistence (no DB call required)
+      if (activeSellerId === DEMO_SELLER_ID) {
+        logActivity(DEMO_SELLER_ID, 'Product Listed', `Published demo piece: ${optimisticProduct.name}`, optimisticProduct.sku);
+        return { success: true, product: optimisticProduct };
+      }
+
+      // 2. Upload any un-uploaded binary captures to Supabase Storage & INSERT directly into public.products
+      let persistenceError = 'Supabase products persistence unavailable';
+      const uploadedPhotoUrls: string[] = [...safeJsonPhotos];
+      let uploadedVideoUrl: string | null = safeVideoUrl;
+      let dbProductRow: any = null;
+      let supabaseInsertSucceeded = false;
+
+      if (supabase) {
+        if (uploadedPhotoUrls.length === 0 && binaryPhotoFiles.length > 0) {
+          for (let i = 0; i < binaryPhotoFiles.length; i++) {
+            const file = binaryPhotoFiles[i];
+            try {
+              const path = `${activeSellerId}/${optimisticId}/angle-${i}.jpg`;
+              const { error: upErr } = await supabase.storage
+                .from('qc-photos')
+                .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: true });
+              if (!upErr) {
+                const { data: pub } = supabase.storage.from('qc-photos').getPublicUrl(path);
+                if (pub?.publicUrl) uploadedPhotoUrls.push(pub.publicUrl);
+              }
+            } catch { }
+          }
+        }
+
+        if (!uploadedVideoUrl && rawVideoFile) {
+          try {
+            const vPath = `${activeSellerId}/${optimisticId}/tamper.webm`;
+            const { error: vErr } = await supabase.storage
+              .from('tamper-videos')
+              .upload(vPath, rawVideoFile, { contentType: rawVideoFile.type || 'video/webm', upsert: true });
+            if (!vErr) {
+              const { data: pubV } = supabase.storage.from('tamper-videos').getPublicUrl(vPath);
+              if (pubV?.publicUrl) uploadedVideoUrl = pubV.publicUrl;
+            }
+          } catch { }
+        }
+
+        const finalCleanPhotos = uploadedPhotoUrls.length > 0 ? uploadedPhotoUrls : [fallbackImg];
+        const brandVal = getString('brand') || parsedSpecs.brand || 'Atelier Heritage';
+        const conditionVal = getString('condition') || parsedSpecs.condition || 'Brand New In Box';
+
+        try {
+          const primaryPayload = {
+            id: optimisticId,
+            seller_id: activeSellerId,
+            title,
+            name: title,
+            sku,
+            category,
+            brand: brandVal,
+            condition: conditionVal,
+            price,
+            stock,
+            low_stock_threshold: lowStockThreshold,
+            description,
+            status: 'active',
+            verification_status: 'submitted',
+            qc_photos: finalCleanPhotos,
+            tamper_video_url: uploadedVideoUrl,
+            images: finalCleanPhotos,
+            specs: parsedSpecs,
+            created_at: nowIso,
+            updated_at: nowIso
+          };
+
+          let { data: inserted, error: insertErr } = await supabase
+            .from('products')
+            .insert(primaryPayload)
+            .select()
+            .maybeSingle();
+
+          if (insertErr) {
+            console.warn('[addProduct] Primary Supabase insert fallback:', insertErr.message);
+            const legacyFallbackPayload = {
+              id: optimisticId,
+              seller_id: activeSellerId,
+              title,
+              name: title,
+              sku,
+              category,
+              brand: brandVal,
+              condition: conditionVal,
+              price,
+              stock,
+              low_stock_threshold: lowStockThreshold,
+              description,
+              status: 'ACTIVE',
+              verification_status: 'submitted',
+              images: JSON.stringify(finalCleanPhotos),
+              macro_photos: JSON.stringify(finalCleanPhotos),
+              specs: JSON.stringify(parsedSpecs),
+              condition_video_url: uploadedVideoUrl,
+              created_at: nowIso,
+              updated_at: nowIso
+            };
+            const retryLegacy = await supabase
+              .from('products')
+              .insert(legacyFallbackPayload)
+              .select()
+              .maybeSingle();
+            if (!retryLegacy.error) {
+              inserted = retryLegacy.data;
+              insertErr = null;
+            } else {
+              // Last-resort minimal schema insert (matches core columns only)
+              const retryMinimal = await supabase
+                .from('products')
+                .insert({
+                  id: optimisticId,
+                  seller_id: activeSellerId,
+                  title,
+                  category,
+                  price,
+                  stock,
+                  qc_photos: finalCleanPhotos,
+                  tamper_video_url: uploadedVideoUrl,
+                  created_at: nowIso
+                })
+                .select()
+                .maybeSingle();
+              if (!retryMinimal.error) {
+                inserted = retryMinimal.data;
+                insertErr = null;
+              } else {
+                insertErr = retryMinimal.error;
+              }
+            }
+          }
+
+          if (!insertErr) {
+            supabaseInsertSucceeded = true;
+            if (inserted) dbProductRow = inserted;
+          } else {
+            persistenceError = insertErr.message;
+            console.error('[addProduct] Supabase INSERT failed:', insertErr);
+          }
+        } catch (supaErr: any) {
+          persistenceError = supaErr?.message || persistenceError;
+          console.error('[addProduct] Direct Supabase INSERT exception:', supaErr);
+        }
+      }
+
+      // 3. Secondary backend API fallback if direct Supabase insert did not run or failed
+      if (!supabaseInsertSucceeded) {
+        try {
+          const apiFormData = new FormData();
+          apiFormData.append('id', optimisticId);
+          apiFormData.append('title', title);
+          apiFormData.append('name', title);
+          apiFormData.append('sku', sku);
+          apiFormData.append('category', category);
+          apiFormData.append('brand', getString('brand') || parsedSpecs.brand || 'Atelier Heritage');
+          apiFormData.append('condition', getString('condition') || parsedSpecs.condition || 'Brand New In Box');
+          apiFormData.append('price', String(price));
+          apiFormData.append('stock', String(stock));
+          apiFormData.append('lowStockThreshold', String(lowStockThreshold));
+          apiFormData.append('description', description);
+          apiFormData.append('specs', JSON.stringify(parsedSpecs));
+          apiFormData.append('seller_id', activeSellerId);
+          apiFormData.append('sellerId', activeSellerId);
+
+          binaryPhotoFiles.forEach((f, idx) => {
+            apiFormData.append('macroPhotos', f, f.name || `macro-${idx}.jpg`);
+          });
+
+          const cleanSamplePhotos = uploadedPhotoUrls.length > 0 ? uploadedPhotoUrls : binaryPhotoFiles.length === 0 ? [fallbackImg] : [];
+          if (cleanSamplePhotos.length > 0) {
+            apiFormData.append('qcPhotos', JSON.stringify(cleanSamplePhotos));
+            apiFormData.append('samplePhotos', JSON.stringify(cleanSamplePhotos));
+          }
+          if (rawVideoFile && !uploadedVideoUrl) {
+            apiFormData.append('conditionVideo', rawVideoFile, rawVideoFile.name);
+          } else if (uploadedVideoUrl) {
+            apiFormData.append('tamperVideoUrl', uploadedVideoUrl);
+            apiFormData.append('conditionVideoUrl', uploadedVideoUrl);
+          }
+
+          const res = await apiCreateProduct(apiFormData, activeSellerId);
+          if (res.success && res.product) {
+            dbProductRow = res.product;
+            supabaseInsertSucceeded = true;
+          } else if (res.error) {
+            persistenceError = `${persistenceError}; ${res.error}`;
+          }
+        } catch (apiErr: any) {
+          console.warn('[addProduct] Backend API fallback error:', apiErr?.message);
+        }
+      }
+
+      const finalProduct = dbProductRow ? normalizeProduct(dbProductRow) : optimisticProduct;
+      if (dbProductRow) {
+        setProducts((prev) => [
+          finalProduct,
+          ...prev.filter((p) => p.id !== optimisticId && p.id !== finalProduct.id && p.sku !== finalProduct.sku)
+        ]);
+        saveLocalPublishedProducts(
           activeSellerId,
-          'Product Listed',
-          `Listed new item: ${normalized.name || normalized.title} (${normalized.sku}) · Saved directly into Supabase Storage & products table.`,
-          normalized.sku
+          mergeProducts([finalProduct], loadLocalPublishedProducts(activeSellerId).filter((p) => p.id !== optimisticId))
         );
+      }
 
-        const notif: NotificationItem = {
+      logActivity(
+        activeSellerId,
+        'Product Listed',
+        `Published piece: ${finalProduct.name} (${finalProduct.sku})`,
+        finalProduct.sku
+      );
+
+      setNotifications((prev) => [
+        {
           id: `notif-${Date.now()}`,
-          title: 'Piece Saved to Supabase Cloud',
-          message: `${res.product.name || res.product.title} (${res.product.sku}) has been saved with verified cloud photos.`,
+          title: 'Piece Published to Atelier Catalog',
+          message: `${finalProduct.name} (${finalProduct.sku}) is now listed in your catalog.`,
           category: 'products',
-          timestamp: new Date().toISOString(),
+          timestamp: nowIso,
           read: false,
           sellerId: activeSellerId
-        };
-        setNotifications(prev => [notif, ...prev]);
+        },
+        ...prev
+      ]);
 
-        await refreshData();
-        return { success: true, product: res.product };
-      }
-
-      return { success: false, error: res.error || 'Failed to list product in Supabase' };
+      return supabaseInsertSucceeded
+        ? { success: true, product: finalProduct }
+        : { success: true, warning: persistenceError, product: finalProduct };
     } catch (err: any) {
       console.error('addProduct error:', err);
-      return { success: false, error: err.message || 'Error occurred while listing product' };
+      return { success: false, error: err?.message || 'Error occurred while publishing product' };
     }
   };
 
@@ -1678,6 +2301,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const archiveProduct = (id: string) => {
     setProducts(prev => prev.map(p => p.id === id ? { ...p, status: 'archived', updatedAt: new Date().toISOString() } : p));
     if (currentSellerId) {
+      const cached = loadLocalPublishedProducts(currentSellerId);
+      if (cached.some(p => p.id === id)) {
+        saveLocalPublishedProducts(currentSellerId, cached.map(p => p.id === id ? { ...p, status: 'archived', updatedAt: new Date().toISOString() } : p));
+      }
       logActivity(currentSellerId, 'Product Archived', `Moved item #${id} to catalog archive`, id);
     }
     apiUpdateProductStatus(id, 'ARCHIVED', currentSellerId || undefined).catch(err => console.warn('Archive product API error:', err));
@@ -1686,6 +2313,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const restoreProduct = (id: string) => {
     setProducts(prev => prev.map(p => p.id === id ? { ...p, status: 'active', updatedAt: new Date().toISOString() } : p));
     if (currentSellerId) {
+      const cached = loadLocalPublishedProducts(currentSellerId);
+      if (cached.some(p => p.id === id)) {
+        saveLocalPublishedProducts(currentSellerId, cached.map(p => p.id === id ? { ...p, status: 'active', updatedAt: new Date().toISOString() } : p));
+      }
       logActivity(currentSellerId, 'Product Restored', `Restored item #${id} to active catalog`, id);
     }
     apiUpdateProductStatus(id, 'ACTIVE', currentSellerId || undefined).catch(err => console.warn('Restore product API error:', err));
@@ -1699,6 +2330,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setProducts(prev => prev.filter(p => p.id !== id));
     if (currentSellerId) {
+      const cached = loadLocalPublishedProducts(currentSellerId);
+      if (cached.some(p => p.id === id)) {
+        saveLocalPublishedProducts(currentSellerId, cached.filter(p => p.id !== id));
+      }
       logActivity(currentSellerId, 'Product Deleted', `Permanently removed item #${id} from atelier registry`, id);
     }
     apiDeleteProduct(id, currentSellerId || undefined).catch(err => console.warn('Delete product API error:', err));
@@ -2589,6 +3224,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setIsMobileMenuOpen,
         openAddProductWizard,
         setOpenAddProductWizard,
+        toastMessage: toastState?.message || null,
+        toastVariant: toastState?.variant || 'success',
+        showToast,
         products: sellerProducts,
         orders: sellerOrders,
         disputes: sellerDisputes,

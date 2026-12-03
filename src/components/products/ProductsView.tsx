@@ -47,7 +47,7 @@ export const ProductsView: React.FC = () => {
   React.useEffect(() => {
     if (activeSubTab === 'archived') {
       setSelectedStatusFilter('archived');
-    } else if (activeSubTab === 'all') {
+    } else if (activeSubTab === 'all' || !activeSubTab) {
       setSelectedStatusFilter('all');
     }
   }, [activeSubTab]);
@@ -68,16 +68,26 @@ export const ProductsView: React.FC = () => {
   const categories: (ProductCategory | 'All')[] = ['All', 'Watches', 'Electronics', 'Apparel', 'Accessories', 'Other'];
 
   const filteredProducts = products.filter(product => {
-    const matchesSearch = 
-      product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.description.toLowerCase().includes(searchTerm.toLowerCase());
+    const prodTitle = String(product.name || product.title || '').toLowerCase();
+    const prodSku = String(product.sku || '').toLowerCase();
+    const prodDesc = String(product.description || '').toLowerCase();
+    const q = searchTerm.trim().toLowerCase();
+
+    const matchesSearch =
+      !q ||
+      prodTitle.includes(q) ||
+      prodSku.includes(q) ||
+      prodDesc.includes(q);
     
-    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+    const matchesCategory =
+      selectedCategory === 'All' ||
+      String(product.category || '').toLowerCase() === selectedCategory.toLowerCase();
     
-    const isArchived = String(product.status || '').toLowerCase() === 'archived';
-    const isApproved = String(product.verificationStatus || '').toLowerCase() === 'approved';
-    const isRejected = String(product.verificationStatus || '').toLowerCase() === 'rejected';
+    const normStatus = String(product.status || '').trim().toLowerCase();
+    const normVerif = String(product.verificationStatus || (product as any).verification_status || '').trim().toLowerCase();
+    const isArchived = normStatus === 'archived';
+    const isApproved = normVerif === 'approved' || normVerif === 'verified';
+    const isRejected = normVerif === 'rejected' || normVerif === 'failed';
     const isPending = !isApproved && !isRejected;
 
     const matchesStatus = 
@@ -195,7 +205,7 @@ export const ProductsView: React.FC = () => {
                   : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              All Lots ({products.filter(p => p.status !== 'archived').length})
+              All Pieces ({products.filter(p => String(p.status || '').toLowerCase() !== 'archived').length})
             </button>
             <button
               onClick={() => setSelectedStatusFilter('verified')}
@@ -205,7 +215,10 @@ export const ProductsView: React.FC = () => {
                   : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              QC Verified ({products.filter(p => p.verificationStatus === 'approved' && p.status !== 'archived').length})
+              QC Verified ({products.filter(p => {
+                const v = String(p.verificationStatus || '').toLowerCase();
+                return (v === 'approved' || v === 'verified') && String(p.status || '').toLowerCase() !== 'archived';
+              }).length})
             </button>
             <button
               onClick={() => setSelectedStatusFilter('pending')}
@@ -215,7 +228,10 @@ export const ProductsView: React.FC = () => {
                   : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              Pending QC ({products.filter(p => p.verificationStatus !== 'approved' && p.verificationStatus !== 'rejected' && p.status !== 'archived').length})
+              Pending QC ({products.filter(p => {
+                const v = String(p.verificationStatus || '').toLowerCase();
+                return v !== 'approved' && v !== 'verified' && v !== 'rejected' && String(p.status || '').toLowerCase() !== 'archived';
+              }).length})
             </button>
             <button
               onClick={() => setSelectedStatusFilter('flagged')}
@@ -225,7 +241,7 @@ export const ProductsView: React.FC = () => {
                   : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              QC Flagged ({products.filter(p => p.verificationStatus === 'rejected' && p.status !== 'archived').length})
+              QC Flagged ({products.filter(p => String(p.verificationStatus || '').toLowerCase() === 'rejected' && String(p.status || '').toLowerCase() !== 'archived').length})
             </button>
             <button
               onClick={() => setSelectedStatusFilter('archived')}
@@ -235,7 +251,7 @@ export const ProductsView: React.FC = () => {
                   : 'text-[#64748B] hover:text-[#0F172A]'
               }`}
             >
-              Archived ({products.filter(p => p.status === 'archived').length})
+              Archived ({products.filter(p => String(p.status || '').toLowerCase() === 'archived').length})
             </button>
           </div>
         </div>

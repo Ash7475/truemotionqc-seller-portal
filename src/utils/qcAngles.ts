@@ -1,4 +1,4 @@
-﻿import { Product, ProductCategory } from '../types';
+import { Product, ProductCategory } from '../types';
 
 export interface QcAngleSlot {
   id: string;
@@ -174,15 +174,57 @@ export function getEmptyAnglePhotosForCategory(category?: string, prefillFirstSl
 export function getSampleAnglePhotosForCategory(category?: ProductCategory | string): Record<string, string> {
   const slots = getCategoryQcAngles(category);
   const key = resolveCategoryQcKey(category);
-  const primary = getCategoryFallbackImage(category);
-  const secondary =
-    key === 'watches' || key === 'timepieces'
-      ? '/images/watch_vintage_green_silk_1794332442691.jpg'
-      : primary;
 
+  const poolByCategory: Record<string, string[]> = {
+    watches: [
+      '/images/product_burgundy_watch.jpg',
+      '/images/hero_burgundy_horology.jpg',
+      '/images/watch_macro_dial_crown_1794924992900.jpg',
+      '/images/watch_hero_natural_surface_1794924992907.jpg',
+      '/images/watch_login_showcase_1794924992221.jpg',
+      '/images/product_chronograph_watch_1794326161832.jpg',
+    ],
+    timepieces: [
+      '/images/product_burgundy_watch.jpg',
+      '/images/hero_burgundy_horology.jpg',
+      '/images/watch_macro_dial_crown_1794924992900.jpg',
+      '/images/watch_hero_natural_surface_1794924992907.jpg',
+      '/images/watch_login_showcase_1794924992221.jpg',
+      '/images/product_chronograph_watch_1794326161832.jpg',
+    ],
+    apparel: [
+      '/images/product_burgundy_apparel.jpg',
+      '/images/product_designer_coat_1794326163228.jpg',
+      '/images/product_burgundy_apparel.jpg',
+      '/images/product_designer_coat_1794326163228.jpg',
+      '/images/product_burgundy_apparel.jpg',
+      '/images/product_designer_coat_1794326163228.jpg',
+    ],
+    accessories: [
+      '/images/product_burgundy_leather.jpg',
+      '/images/product_leather_bag_1794326164222.jpg',
+      '/images/artisan_linen_tote_1794924086597.jpg',
+      '/images/product_burgundy_leather.jpg',
+      '/images/product_leather_bag_1794326164222.jpg',
+      '/images/artisan_linen_tote_1794924086597.jpg',
+    ],
+    electronics: [
+      '/images/product_studio_headphones_1794326162702.jpg',
+    ],
+    default: [
+      '/images/artisan_ceramic_vase_1794924085171.jpg',
+      '/images/artisan_stoneware_bowl_1794924085079.jpg',
+      '/images/artisan_pottery_plates_1794924088083.jpg',
+      '/images/artisan_linen_tote_1794924086597.jpg',
+      '/images/artisan_ceramic_vase_1794924085171.jpg',
+      '/images/artisan_stoneware_bowl_1794924085079.jpg',
+    ],
+  };
+
+  const pool = poolByCategory[key] || poolByCategory.default;
   const result: Record<string, string> = {};
   slots.forEach((slot, idx) => {
-    result[slot.id] = idx % 2 === 0 ? primary : secondary;
+    result[slot.id] = pool[idx % pool.length] || getCategoryFallbackImage(category);
   });
   return result;
 }

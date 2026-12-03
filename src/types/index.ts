@@ -33,6 +33,8 @@ export interface PackingVideo {
   fileName: string;
   videoUrl: string;
   uploadedAt: string;
+  source?: 'live_camera' | 'demo_sample';
+  duration?: string;
 }
 
 export interface Product {

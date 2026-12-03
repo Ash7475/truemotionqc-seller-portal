@@ -21,9 +21,15 @@ export function normalizeProduct(raw: any): Product {
   const stock = typeof raw.stock === 'number' ? raw.stock : (parseInt(raw.stock, 10) || 0);
   const lowStockThreshold = typeof raw.lowStockThreshold === 'number' ? raw.lowStockThreshold : 2;
 
-  // Normalizing macro photos
+  // Normalizing macro / QC photos
   let macroPhotosList: string[] = [];
-  const rawMacro = raw.macro_photos || raw.macroPhotos || raw.images || raw.macro_photo_urls;
+  const rawMacro =
+    raw.qc_photos ||
+    raw.qcPhotos ||
+    raw.macro_photos ||
+    raw.macroPhotos ||
+    raw.images ||
+    raw.macro_photo_urls;
   if (Array.isArray(rawMacro)) {
     macroPhotosList = rawMacro.filter(Boolean);
   } else if (typeof rawMacro === 'string') {
@@ -41,7 +47,12 @@ export function normalizeProduct(raw: any): Product {
     macroPhotosList = [primaryImage];
   }
 
-  const conditionVideoUrl = raw.condition_video_url || raw.conditionVideoUrl || null;
+  const conditionVideoUrl =
+    raw.tamper_video_url ||
+    raw.tamperVideoUrl ||
+    raw.condition_video_url ||
+    raw.conditionVideoUrl ||
+    null;
   const sellerId = raw.seller_id || raw.sellerId || '';
 
   // Standardize status: ACTIVE, OUT_OF_STOCK, PENDING_QC, ARCHIVED
@@ -59,6 +70,12 @@ export function normalizeProduct(raw: any): Product {
 
   const createdAt = raw.created_at || raw.createdAt || raw.orderDate || raw.order_date || new Date().toISOString();
   const updatedAt = raw.updated_at || raw.updatedAt || new Date().toISOString();
+  const description = typeof raw.description === 'string' ? raw.description : '';
+  const verificationStatus = String(
+    raw.verificationStatus || raw.verification_status || 'submitted'
+  )
+    .trim()
+    .toLowerCase();
 
   return {
     ...raw,
@@ -69,17 +86,23 @@ export function normalizeProduct(raw: any): Product {
     category,
     brand,
     condition,
+    description,
     price,
     stock,
     lowStockThreshold,
     status: status.toLowerCase() as any, // supports both lower and upper checks
     statusUpper: status,
+    verificationStatus: verificationStatus as any,
     macro_photos: macroPhotosList,
     macroPhotos: macroPhotosList,
+    qc_photos: macroPhotosList,
+    qcPhotos: macroPhotosList,
     images: macroPhotosList,
     primaryImage,
     condition_video_url: conditionVideoUrl,
     conditionVideoUrl,
+    tamper_video_url: conditionVideoUrl,
+    tamperVideoUrl: conditionVideoUrl,
     seller_id: sellerId,
     sellerId,
     specs,

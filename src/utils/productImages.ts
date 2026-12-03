@@ -32,8 +32,8 @@ function isValidCandidateUrl(url: unknown): url is string {
 export function getProductImage(product?: any): string {
   if (!product) return FALLBACK_PRODUCT_IMAGE;
 
-  // 1. Check macro_photos / macroPhotos
-  const rawMacro = product.macro_photos || product.macroPhotos;
+  // 1. Check qc_photos / qcPhotos / macro_photos / macroPhotos
+  const rawMacro = product.qc_photos || product.qcPhotos || product.macro_photos || product.macroPhotos;
   if (rawMacro) {
     if (Array.isArray(rawMacro) && rawMacro.length > 0) {
       const match = rawMacro.find(isValidCandidateUrl);

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Navbar } from './components/layout/Navbar';
 import { Sidebar } from './components/layout/Sidebar';
@@ -29,7 +30,9 @@ const MainAppContent: React.FC = () => {
     activeSection, 
     setActiveSection,
     openAddProductWizard, 
-    setOpenAddProductWizard
+    setOpenAddProductWizard,
+    toastMessage,
+    toastVariant
   } = useApp();
 
   const [showLoginSplash, setShowLoginSplash] = useState<boolean>(false);
@@ -200,6 +203,30 @@ const MainAppContent: React.FC = () => {
       <AnimatePresence>
         {openAddProductWizard && activeSection !== 'add-product' && (
           <AddProductWizard onClose={() => setOpenAddProductWizard(false)} />
+        )}
+      </AnimatePresence>
+
+      {/* Global Confirmation Toast */}
+      <AnimatePresence>
+        {toastMessage && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            transition={{ duration: 0.22, ease: luxuryEase }}
+            className={`fixed bottom-5 right-5 z-[60] flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold font-sans max-w-md ${
+              toastVariant === 'warning'
+                ? 'bg-amber-950 text-amber-50 border-amber-500/40'
+                : 'bg-[#0B1A4B] text-white border-white/15'
+            }`}
+          >
+            {toastVariant === 'warning' ? (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            )}
+            <span className="leading-snug">{toastMessage}</span>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

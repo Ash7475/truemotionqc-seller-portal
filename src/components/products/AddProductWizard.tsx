@@ -14,7 +14,8 @@ import {
   Check,
   Trash2,
   Play,
-  RefreshCw
+  RefreshCw,
+  Sparkles
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { ProductCategory, ProductSpecs, AnglePhotos, PackingVideo } from '../../types';
@@ -23,10 +24,12 @@ import {
   getCategoryQcAngles,
   getAngleDescription,
   getCategoryFallbackImage,
-  getEmptyAnglePhotosForCategory
+  getEmptyAnglePhotosForCategory,
+  getSampleAnglePhotosForCategory
 } from '../../utils/qcAngles';
 import { modalDialogVariants, luxuryEase } from '../common/MotionPrimitives';
 import { LiveCameraCapture } from '../common/LiveCameraCapture';
+import { supabase } from '../../lib/supabase';
 
 interface AddProductWizardProps {
   onClose: () => void;
@@ -50,7 +53,14 @@ const stepVariants = {
 };
 
 export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) => {
-  const { addProduct, currentSeller } = useApp();
+  const {
+    addProduct,
+    currentSeller,
+    showToast,
+    setActiveSection,
+    setActiveSubTab,
+    setOpenAddProductWizard
+  } = useApp();
 
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [direction, setDirection] = useState<number>(1);
@@ -92,6 +102,7 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
   );
   // Actual File objects for multipart/form-data upload directly to Supabase Storage
   const [angleFiles, setAngleFiles] = useState<Record<string, File>>({});
+  const [angleSources, setAngleSources] = useState<Record<string, 'live_camera' | 'demo_sample'>>({});
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [activeAngleKey, setActiveAngleKey] = useState<string>('dial');
   const [packingVideo, setPackingVideo] = useState<PackingVideo | null>(null);
@@ -99,6 +110,11 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [showPhotoCamera, setShowPhotoCamera] = useState(false);
   const [showVideoCamera, setShowVideoCamera] = useState(false);
+
+  const isDemoSession =
+    currentSeller?.id === 'seller-demo-ashwin' ||
+    (currentSeller?.email || '').trim().toLowerCase() === 'demo.seller@truemotionqc.in';
+  const canLoadDemoAssets = isDemoSession;
 
   // Revoke any temporary blob URL created for live video preview on unmount
   useEffect(() => {
@@ -138,6 +154,7 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
     const newAngles = getCategoryQcAngles(newCat);
     setAnglePhotos(getEmptyAnglePhotosForCategory(newCat, false));
     setAngleFiles({});
+    setAngleSources({});
     setVideoFile(null);
     setPackingVideo(null);
     setShowPhotoCamera(false);
@@ -182,6 +199,7 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
   const handleLivePhotoCaptured = (key: string, file: File, previewUrl: string) => {
     setAngleFiles(prev => ({ ...prev, [key]: file }));
     setAnglePhotos(prev => ({ ...prev, [key]: previewUrl }));
+    setAngleSources(prev => ({ ...prev, [key]: 'live_camera' }));
     setShowPhotoCamera(false);
   };
 
@@ -193,9 +211,38 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
     setPackingVideo({
       fileName: file.name,
       videoUrl: previewUrl,
-      uploadedAt: new Date().toISOString()
+      uploadedAt: new Date().toISOString(),
+      source: 'live_camera'
     });
     setShowVideoCamera(false);
+  };
+
+  const handleLoadDemoQcAssets = () => {
+    if (!canLoadDemoAssets) return;
+    setShowPhotoCamera(false);
+    setShowVideoCamera(false);
+
+    const sampleAngles = getSampleAnglePhotosForCategory(category);
+    const nextSources: Record<string, 'live_camera' | 'demo_sample'> = {};
+    categoryAngles.forEach((slot) => {
+      nextSources[slot.id] = 'demo_sample';
+    });
+
+    setAngleFiles({});
+    setAnglePhotos(sampleAngles);
+    setAngleSources(nextSources);
+
+    if (packingVideo?.videoUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(packingVideo.videoUrl);
+    }
+    setVideoFile(null);
+    setPackingVideo({
+      fileName: `TM-DEMO-SEAL-${sku}.mp4`,
+      videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
+      uploadedAt: new Date().toISOString(),
+      source: 'demo_sample',
+      duration: '0:08'
+    });
   };
 
   const handleNextStep = () => {
@@ -218,7 +265,63 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
     setSubmitError(null);
 
     try {
+      const productId = `prod-${Date.now()}`;
+      const sId = currentSeller?.id || '';
+      const uploadedQcPhotoUrls: string[] = [];
+      let uploadedTamperVideoUrl = '';
+
+      // Upload live camera captures directly to Supabase Storage buckets (qc-photos & tamper-videos)
+      if (!isDemoSession && supabase && sId) {
+        for (let index = 0; index < categoryAngles.length; index++) {
+          const slot = categoryAngles[index];
+          const file = angleFiles[slot.id];
+          if (!file) continue;
+          try {
+            const photoPath = `${sId}/${productId}/angle-${index}.jpg`;
+            const { error: photoErr } = await supabase.storage
+              .from('qc-photos')
+              .upload(photoPath, file, {
+                contentType: file.type || 'image/jpeg',
+                upsert: true
+              });
+            if (!photoErr) {
+              const { data: pubData } = supabase.storage.from('qc-photos').getPublicUrl(photoPath);
+              if (pubData?.publicUrl) {
+                uploadedQcPhotoUrls.push(pubData.publicUrl);
+              }
+            } else {
+              console.warn(`[AddProductWizard] qc-photos upload failed for angle-${index}:`, photoErr.message);
+            }
+          } catch (uploadErr) {
+            console.warn(`[AddProductWizard] qc-photos upload exception for angle-${index}:`, uploadErr);
+          }
+        }
+
+        if (videoFile) {
+          try {
+            const videoPath = `${sId}/${productId}/tamper.webm`;
+            const { error: videoErr } = await supabase.storage
+              .from('tamper-videos')
+              .upload(videoPath, videoFile, {
+                contentType: videoFile.type || 'video/webm',
+                upsert: true
+              });
+            if (!videoErr) {
+              const { data: pubVideoData } = supabase.storage.from('tamper-videos').getPublicUrl(videoPath);
+              if (pubVideoData?.publicUrl) {
+                uploadedTamperVideoUrl = pubVideoData.publicUrl;
+              }
+            } else {
+              console.warn('[AddProductWizard] tamper-videos upload failed:', videoErr.message);
+            }
+          } catch (videoUploadErr) {
+            console.warn('[AddProductWizard] tamper-videos upload exception:', videoUploadErr);
+          }
+        }
+      }
+
       const formData = new FormData();
+      formData.append('id', productId);
       formData.append('title', name.trim());
       formData.append('name', name.trim());
       formData.append('sku', sku);
@@ -230,27 +333,41 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
       formData.append('lowStockThreshold', String(Number(lowStockThreshold) || 2));
       formData.append('description', description.trim() || `Certified authentic ${category.toLowerCase()} curated exclusively for TrueMotion QC verified marketplace.`);
       formData.append('specs', JSON.stringify(specs));
-      const sId = currentSeller?.id || '';
       formData.append('seller_id', sId);
       formData.append('sellerId', sId);
 
-      // Append binary files for all 6 macro angle captures
-      const samplePhotosList: string[] = [];
-      categoryAngles.forEach((slot, index) => {
-        const file = angleFiles[slot.id];
-        if (file) {
-          formData.append('macroPhotos', file, `macro-${index}-${slot.id}.jpg`);
-        } else if (anglePhotos[slot.id]) {
-          samplePhotosList.push(anglePhotos[slot.id]);
+      // Append uploaded qc-photos public URLs (if available) + fallback sample/binary captures
+      if (uploadedQcPhotoUrls.length > 0) {
+        formData.append('qcPhotos', JSON.stringify(uploadedQcPhotoUrls));
+        formData.append('samplePhotos', JSON.stringify(uploadedQcPhotoUrls));
+      } else {
+        const samplePhotosList: string[] = [];
+        categoryAngles.forEach((slot, index) => {
+          const file = angleFiles[slot.id];
+          if (file) {
+            formData.append('macroPhotos', file, `macro-${index}-${slot.id}.jpg`);
+          } else if (anglePhotos[slot.id]) {
+            samplePhotosList.push(anglePhotos[slot.id]);
+          }
+        });
+        if (samplePhotosList.length > 0) {
+          formData.append('samplePhotos', JSON.stringify(samplePhotosList));
         }
-      });
-
-      if (samplePhotosList.length > 0) {
-        formData.append('samplePhotos', JSON.stringify(samplePhotosList));
       }
 
-      // Append condition / tamper-seal video
-      if (videoFile) {
+      formData.append(
+        'mediaSources',
+        JSON.stringify({
+          angles: angleSources,
+          video: packingVideo?.source || null
+        })
+      );
+
+      // Append tamper-videos public URL (if uploaded) or fallback binary/demo URL
+      if (uploadedTamperVideoUrl) {
+        formData.append('tamperVideoUrl', uploadedTamperVideoUrl);
+        formData.append('conditionVideoUrl', uploadedTamperVideoUrl);
+      } else if (videoFile) {
         formData.append('conditionVideo', videoFile, videoFile.name);
       } else if (packingVideo?.videoUrl) {
         formData.append('conditionVideoUrl', packingVideo.videoUrl);
@@ -259,14 +376,21 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
       const res = await addProduct(formData);
       if (res && res.success === false) {
         setSubmitError(res.error || 'Failed to list product in Supabase.');
-        setIsSubmitting(false);
         return;
       }
 
+      if (res?.warning) {
+        showToast(`Piece published to session catalog (Cloud sync warning: ${res.warning})`, 'warning');
+      } else {
+        showToast('Piece published to Atelier catalog', 'success');
+      }
+      setActiveSection('products');
+      setActiveSubTab('all');
+      setOpenAddProductWizard(false);
       onClose();
     } catch (err: any) {
       console.error('Submit error:', err);
-      setSubmitError(err?.message || 'Error uploading product to Supabase.');
+      setSubmitError(err?.message || 'Error publishing product. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -572,10 +696,25 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                       Capture live photos directly from your camera—gallery/disk file uploads are disabled for TMQC authenticity.
                     </p>
                   </div>
-                  <span className="self-start sm:self-auto px-3 py-1 rounded-full bg-[#EAF0FF] text-[#0A22B8] border border-[#BFDBFE] text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap">
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>Live Camera Only</span>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                    {canLoadDemoAssets && (
+                      <button
+                        type="button"
+                        onClick={handleLoadDemoQcAssets}
+                        className="px-3 py-1 rounded-full bg-white hover:bg-[#EAF0FF] text-[#0A22B8] border border-[#CBD5E1] hover:border-[#0A22B8] text-[10px] font-semibold transition-all cursor-pointer flex items-center gap-1.5 shadow-2xs whitespace-nowrap"
+                      >
+                        <Sparkles className="w-3 h-3 text-[#0A22B8]" />
+                        <span>Load Demo QC Assets</span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#EAF0FF] text-[#0A22B8] font-mono text-[9px] font-bold">
+                          DEMO
+                        </span>
+                      </button>
+                    )}
+                    <span className="px-3 py-1 rounded-full bg-[#EAF0FF] text-[#0A22B8] border border-[#BFDBFE] text-[10px] font-mono font-bold uppercase tracking-wider flex items-center gap-1.5 whitespace-nowrap">
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Live Camera Only</span>
+                    </span>
+                  </div>
                 </div>
 
                 {/* 6-Slot Interactive Selector Bar */}
@@ -647,6 +786,11 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                                 delete next[currentSlot.id];
                                 return next;
                               });
+                              setAngleSources(prev => {
+                                const next = { ...prev };
+                                delete next[currentSlot.id];
+                                return next;
+                              });
                             }}
                             className="text-[11px] text-rose-700 hover:text-rose-900 hover:underline cursor-pointer flex items-center gap-1 shrink-0"
                           >
@@ -676,7 +820,10 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                           />
                           <div className="absolute top-2 left-2 bg-[#352013]/85 backdrop-blur-xs text-[#F3ECE0] px-2.5 py-1 rounded-full text-[10px] font-mono flex items-center gap-1.5">
                             <Check className="w-3.5 h-3.5 text-[#A9B89C]" />
-                            <span>0{activeIndex + 1} &middot; {currentSlot.label.toUpperCase()} LIVE CAPTURED</span>
+                            <span>
+                              0{activeIndex + 1} &middot; {currentSlot.label.toUpperCase()}{' '}
+                              {angleSources[currentSlot.id] === 'demo_sample' ? '(DEMO SAMPLE)' : 'LIVE CAPTURED'}
+                            </span>
                           </div>
                           <button
                             type="button"
@@ -772,15 +919,26 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                       <div className="relative rounded-xl overflow-hidden bg-[#352013] max-h-48">
                         <video
                           controls
+                          poster={anglePhotos[categoryAngles[0]?.id || 'dial'] || getCategoryFallbackImage(category)}
                           src={packingVideo.videoUrl}
                           className="w-full h-44 object-cover"
                         />
+                        {packingVideo.source === 'demo_sample' && (
+                          <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[#060D1A]/85 text-white text-[10px] font-mono font-semibold flex items-center gap-1.5 border border-white/15 pointer-events-none">
+                            <span className="px-1.5 py-0.5 rounded bg-[#0A22B8] text-[9px] font-bold">DEMO SAMPLE</span>
+                            <span>{packingVideo.duration || '0:08'}</span>
+                          </div>
+                        )}
                       </div>
                       <div className="flex items-center justify-between text-xs pt-1 gap-2 flex-wrap">
                         <div className="flex items-center gap-2 text-[#384D35] font-mono text-[11px]">
                           <CheckCircle2 className="w-3.5 h-3.5" />
                           <span className="truncate max-w-[220px] font-medium text-[#352013]">{packingVideo.fileName}</span>
-                          <span className="text-[#7A6252]">• Live Recorded &amp; Ready</span>
+                          <span className="text-[#7A6252]">
+                            {packingVideo.source === 'demo_sample'
+                              ? `• Demo Sample (${packingVideo.duration || '0:08'}) & Ready`
+                              : '• Live Recorded & Ready'}
+                          </span>
                         </div>
                         <div className="flex items-center gap-3">
                           <button
@@ -971,6 +1129,14 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
           </AnimatePresence>
         </div>
 
+        {/* Always-visible error banner above footer on submit failure */}
+        {submitError && (
+          <div className="mx-6 mb-2 p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-xs font-medium flex items-center gap-2 shrink-0">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         {/* Footer Navigation Controls */}
         <div className="px-6 py-4 border-t border-[#D3C8B7] flex items-center justify-between gap-4 shrink-0 bg-[#FBF9F5]">
           {step > 1 ? (
@@ -1018,7 +1184,7 @@ export const AddProductWizard: React.FC<AddProductWizardProps> = ({ onClose }) =
                 {isSubmitting ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Saving to Supabase...</span>
+                    <span>Publishing...</span>
                   </>
                 ) : (
                   <>
