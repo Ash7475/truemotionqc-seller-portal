@@ -292,7 +292,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
   };
 
   return (
-    <div className="min-h-screen w-full bg-[#F5F8FE] bg-canvas-grid flex flex-col lg:flex-row overflow-x-hidden selection:bg-[#0A22B8]/15 selection:text-[#0A22B8] relative">
+    <main className="min-h-screen w-full bg-[#F5F8FE] bg-canvas-grid flex flex-col lg:flex-row overflow-x-hidden selection:bg-[#0A22B8]/15 selection:text-[#0A22B8] relative">
       {/* Royal Cobalt OTP Toast Banner */}
       <AnimatePresence>
         {toastMessage && (
@@ -340,7 +340,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
               beautifully.
             </h1>
 
-            <p className="text-xs sm:text-sm text-white/80 leading-relaxed max-w-md pt-1">
+            <p className="text-xs sm:text-sm text-white/95 leading-relaxed max-w-md pt-1">
               Manage authenticated watches, tailored apparel, and fine leathercraft with TMQC zero-hub provenance and insured escrow settlement.
             </p>
           </div>
@@ -371,7 +371,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
         </div>
 
         {/* Bottom Footer */}
-        <div className="relative z-10 pt-7 mt-8 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-white/70">
+        <div className="relative z-10 pt-7 mt-8 border-t border-white/20 flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] text-white/90">
           <span>Watches · Tailored Apparel · Fine Craft</span>
           <span>Authorized merchant access</span>
         </div>
@@ -382,8 +382,8 @@ export const LoginView: React.FC<LoginViewProps> = () => {
         {/* Top Header Strip */}
         <div className="h-20 px-6 sm:px-10 bg-white border-b border-[#E6ECF5] flex items-center justify-between shrink-0 shadow-xs">
           <div className="flex items-center gap-2 text-[14px]">
-            <span className="text-[#64748B] font-medium">Workspace</span>
-            <span className="text-[#CBD5E1] font-light">/</span>
+            <span className="text-slate-600 font-medium">Workspace</span>
+            <span aria-hidden="true" className="text-slate-400 font-light">/</span>
             <span className="text-[#0F172A] font-semibold">
               {authStep === 'otp'
                 ? 'Security Verification'
@@ -412,14 +412,14 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                   className="space-y-5"
                 >
                   {/* Segmented Tab Switcher */}
-                  <div className="bg-[#F1F5F9] border border-[#E2E8F0] rounded-xl p-1 grid grid-cols-2 gap-1 text-xs">
+                  <div className="bg-[#F1F5F9] border border-[#E2E8F0] rounded-xl p-1.5 grid grid-cols-2 gap-3 text-xs">
                     <button
                       type="button"
                       onClick={() => switchAuthMode(false)}
-                      className={`py-2 rounded-lg transition-all cursor-pointer ${
+                      className={`min-h-[44px] py-2.5 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
                         !isSignUpMode
                           ? 'bg-white text-[#0A22B8] font-bold shadow-xs'
-                          : 'text-[#64748B] hover:text-[#0F172A] font-medium'
+                          : 'text-slate-700 hover:text-[#0F172A] font-medium'
                       }`}
                     >
                       Sign In
@@ -427,10 +427,10 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     <button
                       type="button"
                       onClick={() => switchAuthMode(true)}
-                      className={`py-2 rounded-lg transition-all cursor-pointer ${
+                      className={`min-h-[44px] py-2.5 px-3 rounded-lg transition-all cursor-pointer flex items-center justify-center ${
                         isSignUpMode
                           ? 'bg-white text-[#0A22B8] font-bold shadow-xs'
-                          : 'text-[#64748B] hover:text-[#0F172A] font-medium'
+                          : 'text-slate-700 hover:text-[#0F172A] font-medium'
                       }`}
                     >
                       Create Account
@@ -442,7 +442,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     <h2 className="text-2xl sm:text-[28px] leading-[1.2] font-display font-normal text-[#0F172A]">
                       {isSignUpMode ? 'Create your atelier.' : 'Welcome back.'}
                     </h2>
-                    <p className="text-xs sm:text-[13px] text-[#64748B]">
+                    <p className="text-xs sm:text-[13px] text-slate-600">
                       {isSignUpMode
                         ? 'Open your independent TrueMotion QC Seller Atelier account.'
                         : 'Sign in to access your TrueMotion QC Seller Atelier workspace.'}
@@ -461,7 +461,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                           <button
                             type="button"
                             onClick={() => switchAuthMode(false, true)}
-                            className="shrink-0 px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                            className="shrink-0 min-h-[44px] px-3 py-2 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[11px] font-semibold transition-colors cursor-pointer"
                           >
                             Sign In →
                           </button>
@@ -472,15 +472,16 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     {/* Brand / Store Name (Sign Up Only) */}
                     {isSignUpMode && (
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-[#334155]">
+                        <label htmlFor="atelier-name" className="block text-xs font-semibold text-slate-700">
                           Brand / Store Name
                         </label>
                         <input
+                          id="atelier-name"
                           type="text"
                           value={atelierName}
                           onChange={(e) => setAtelierName(e.target.value)}
                           placeholder="e.g. Dubois Horology Atelier"
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all"
                           required
                         />
                       </div>
@@ -488,15 +489,16 @@ export const LoginView: React.FC<LoginViewProps> = () => {
 
                     {/* Email Address */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-semibold text-[#334155]">
+                      <label htmlFor="login-email" className="block text-xs font-semibold text-slate-700">
                         Email Address
                       </label>
                       <input
+                        id="login-email"
                         type="email"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="founder@youratelier.com"
-                        className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all"
+                        className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all"
                         required
                       />
                     </div>
@@ -504,31 +506,32 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     {/* Phone Number (Sign Up Only) */}
                     {isSignUpMode && (
                       <div className="space-y-1.5">
-                        <label className="block text-xs font-semibold text-[#334155]">
+                        <label htmlFor="login-phone" className="block text-xs font-semibold text-slate-700">
                           Phone Number
                         </label>
                         <input
+                          id="login-phone"
                           type="tel"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
                           placeholder="+91 98765 43210"
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all"
                           required
                         />
                       </div>
                     )}
 
                     {/* Password */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-xs font-semibold text-[#334155]">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-3">
+                        <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700">
                           Password
                         </label>
                         {!isSignUpMode && (
                           <button
                             type="button"
                             onClick={() => setShowForgotModal(true)}
-                            className="text-xs text-[#0A22B8] hover:underline font-semibold cursor-pointer transition-colors"
+                            className="min-h-[44px] py-2 px-3 -my-2 -mr-3 inline-flex items-center text-xs text-[#0A22B8] hover:underline font-semibold cursor-pointer transition-colors rounded-lg"
                           >
                             Forgot password?
                           </button>
@@ -537,17 +540,19 @@ export const LoginView: React.FC<LoginViewProps> = () => {
 
                       <div className="relative">
                         <input
+                          id="login-password"
                           type={showPassword ? 'text' : 'password'}
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
                           placeholder={isSignUpMode ? 'Create a secure passkey' : 'Enter security passkey'}
-                          className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all pr-14"
+                          className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-[#E2E8F0] hover:border-[#0A22B8] focus:border-[#0A22B8] rounded-xl text-sm text-[#0F172A] placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15 transition-all pr-16"
                           required
                         />
                         <button
                           type="button"
                           onClick={() => setShowPassword(!showPassword)}
-                          className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#64748B] hover:text-[#0F172A] px-1 py-0.5 rounded cursor-pointer transition-colors"
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="absolute right-1 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[48px] px-3 py-2 flex items-center justify-center text-xs font-semibold text-slate-700 hover:text-[#0F172A] rounded-lg cursor-pointer transition-colors"
                         >
                           {showPassword ? 'Hide' : 'Show'}
                         </button>
@@ -556,13 +561,17 @@ export const LoginView: React.FC<LoginViewProps> = () => {
 
                     {/* Remember Me Checkbox (Sign In Only) */}
                     {!isSignUpMode && (
-                      <div className="flex items-center justify-between pt-0.5">
-                        <label className="flex items-center gap-2 cursor-pointer text-xs text-[#475569] select-none">
+                      <div className="flex items-center justify-between pt-1">
+                        <label
+                          htmlFor="remember-session"
+                          className="w-full min-h-[44px] py-2 px-3 -mx-3 flex items-center gap-3 cursor-pointer text-xs text-slate-700 rounded-xl hover:bg-slate-50 select-none transition-colors"
+                        >
                           <input
+                            id="remember-session"
                             type="checkbox"
                             checked={rememberSession}
                             onChange={(e) => setRememberSession(e.target.checked)}
-                            className="w-4 h-4 rounded border-[#CBD5E1] text-[#0A22B8] focus:ring-[#0A22B8] cursor-pointer"
+                            className="w-4 h-4 shrink-0 rounded border-[#CBD5E1] text-[#0A22B8] focus:ring-[#0A22B8] cursor-pointer"
                           />
                           <span>Keep my atelier session signed in</span>
                         </label>
@@ -573,7 +582,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full py-3 px-5 bg-[#0A22B8] hover:bg-[#081B9A] disabled:opacity-70 text-white font-semibold text-xs tracking-wide rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
+                      className="w-full min-h-[44px] py-3 px-5 bg-[#0A22B8] hover:bg-[#081B9A] disabled:opacity-70 text-white font-semibold text-xs tracking-wide rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
                     >
                       {isSubmitting ? (
                         <span>{isSignUpMode ? 'Creating atelier...' : 'Sending verification code...'}</span>
@@ -590,7 +599,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                   <div className="space-y-3 pt-1">
                     <div className="flex items-center gap-3">
                       <div className="flex-1 h-px bg-[#E2E8F0]" />
-                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-[#94A3B8]">
+                      <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-slate-600">
                         or
                       </span>
                       <div className="flex-1 h-px bg-[#E2E8F0]" />
@@ -600,7 +609,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                       type="button"
                       onClick={handleGoogleSignIn}
                       disabled={isSubmitting || isGoogleLoading}
-                      className="w-full py-2.5 px-4 bg-[#FAFBFD] hover:bg-[#F1F5FE] disabled:opacity-70 text-[#0F172A] border border-[#CBD5E1] hover:border-[#0A22B8]/50 font-semibold text-xs tracking-wide rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
+                      className="w-full min-h-[44px] py-2.5 px-4 bg-[#FAFBFD] hover:bg-[#F1F5FE] disabled:opacity-70 text-[#0F172A] border border-[#CBD5E1] hover:border-[#0A22B8]/50 font-semibold text-xs tracking-wide rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-all flex items-center justify-center gap-2.5 cursor-pointer"
                     >
                       {isGoogleLoading ? (
                         <>
@@ -634,11 +643,11 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                   </div>
 
                   {/* Switch between Sign In and Sign Up */}
-                  <div className="pt-4 border-t border-[#F1F5F9] text-center">
+                  <div className="pt-3 border-t border-[#F1F5F9] text-center">
                     <button
                       type="button"
                       onClick={() => switchAuthMode(!isSignUpMode)}
-                      className="text-xs text-[#475569] hover:text-[#0A22B8] font-semibold hover:underline cursor-pointer transition-colors block mx-auto"
+                      className="w-full min-h-[44px] py-2.5 px-3 text-xs text-slate-700 hover:text-[#0A22B8] font-semibold hover:underline cursor-pointer transition-colors flex items-center justify-center rounded-xl"
                     >
                       {isSignUpMode
                         ? 'Already have an atelier? Sign in.'
@@ -647,10 +656,10 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                   </div>
 
                   {/* Demo Seller Mode Option */}
-                  <div className="pt-3 border-t border-[#F1F5F9] space-y-2">
-                    <div className="flex items-center gap-2 my-1.5">
+                  <div className="pt-3 border-t border-[#F1F5F9] space-y-3">
+                    <div className="flex items-center gap-2 my-1">
                       <div className="flex-1 h-px bg-[#E2E8F0]" />
-                      <span className="text-[10.5px] font-bold text-[#64748B] uppercase tracking-wider">
+                      <span className="text-[10.5px] font-bold text-slate-600 uppercase tracking-wider">
                         Explore Portal
                       </span>
                       <div className="flex-1 h-px bg-[#E2E8F0]" />
@@ -659,12 +668,12 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     <button
                       type="button"
                       onClick={() => loginDemoSeller()}
-                      className="w-full py-2.5 px-4 bg-[#F8FAFC] hover:bg-[#EAF0FF] border border-[#CBD5E1] hover:border-[#0A22B8] text-[#0A22B8] font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                      className="w-full min-h-[44px] py-2.5 px-4 bg-[#F8FAFC] hover:bg-[#EAF0FF] border border-[#CBD5E1] hover:border-[#0A22B8] text-[#0A22B8] font-semibold text-xs rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer group"
                     >
                       <Sparkles className="w-4 h-4 text-[#0A22B8] group-hover:scale-110 transition-transform" />
                       <span>Demo Seller Login (Ashwin Demo Atelier)</span>
                     </button>
-                    <p className="text-[11px] text-center text-[#64748B] leading-tight">
+                    <p className="text-[11px] text-center text-slate-600 leading-tight">
                       Instant access with multi-state watches, apparel, accessories &amp; verified escrow data.
                     </p>
                   </div>
@@ -687,7 +696,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     <h2 className="text-2xl font-bold tracking-tight text-[#0F172A]">
                       Verify your Atelier.
                     </h2>
-                    <p className="text-xs sm:text-[13px] text-[#64748B] leading-relaxed">
+                    <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed">
                       Enter the 6-digit verification code sent to{' '}
                       <span className="text-[#0F172A] font-semibold">{pendingSeller?.email || email}</span>
                     </p>
@@ -705,7 +714,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     )}
 
                     <div className="space-y-2">
-                      <label className="block text-[11px] uppercase tracking-wider text-[#64748B] font-bold">
+                      <label className="block text-[11px] uppercase tracking-wider text-slate-600 font-bold">
                         6-Digit Security Code
                       </label>
                       <div className="grid grid-cols-6 gap-2 sm:gap-2.5">
@@ -730,7 +739,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
 
                       {/* Dev Mode Preview Pill */}
                       {isLocalhost && devOtp && (
-                        <div className="mt-3 p-3 rounded-xl bg-[#EAF0FF] border border-[#CBD5E1] text-[#0A22B8] text-xs flex items-center justify-between gap-2">
+                        <div className="mt-3 p-3 rounded-xl bg-[#EAF0FF] border border-[#CBD5E1] text-[#0A22B8] text-xs flex items-center justify-between gap-3">
                           <div className="flex items-center gap-1.5 font-medium">
                             <Lock className="w-3.5 h-3.5 text-[#0A22B8] shrink-0" />
                             <span>Dev OTP: <strong className="font-mono text-[#0A22B8] tracking-widest font-bold">{devOtp}</strong></span>
@@ -742,7 +751,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                               setOtpDigits(digits);
                               setErrorMessage('');
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-[#0A22B8] hover:bg-[#081B9A] text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
+                            className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#0A22B8] hover:bg-[#081B9A] text-white text-[11px] font-semibold transition-colors cursor-pointer shrink-0"
                           >
                             Auto-Fill
                           </button>
@@ -753,7 +762,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                     <button
                       type="submit"
                       disabled={isSubmitting || !isOtpComplete}
-                      className="w-full py-3 px-5 bg-[#0A22B8] hover:bg-[#081B9A] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs tracking-wide rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full min-h-[44px] py-3 px-5 bg-[#0A22B8] hover:bg-[#081B9A] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold text-xs tracking-wide rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {isSubmitting ? (
                         <span>Verifying code...</span>
@@ -767,13 +776,13 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                   </form>
 
                   {/* Resend & Back Links */}
-                  <div className="text-center pt-3 border-t border-[#F1F5F9] space-y-2">
+                  <div className="text-center pt-3 border-t border-[#F1F5F9] space-y-3">
                     <div>
                       <button
                         type="button"
                         onClick={handleResendCode}
                         disabled={isResending}
-                        className="text-xs text-[#0A22B8] hover:underline disabled:opacity-60 font-semibold cursor-pointer transition-colors"
+                        className="min-h-[44px] py-2.5 px-4 text-xs text-[#0A22B8] hover:underline disabled:opacity-60 font-semibold cursor-pointer transition-colors inline-flex items-center justify-center rounded-xl"
                       >
                         {isResending ? 'Resending code...' : "Didn't receive a code? Resend"}
                       </button>
@@ -787,7 +796,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                           setPendingSeller(null);
                           setOtpDigits(['', '', '', '', '', '']);
                         }}
-                        className="inline-flex items-center gap-1.5 text-[11px] text-[#64748B] hover:text-[#0F172A] font-semibold cursor-pointer transition-colors"
+                        className="min-h-[44px] py-2.5 px-4 inline-flex items-center justify-center gap-1.5 text-xs text-slate-600 hover:text-[#0F172A] font-semibold cursor-pointer transition-colors rounded-xl"
                       >
                         <ArrowLeft className="w-3.5 h-3.5" />
                         <span>Use a different atelier email</span>
@@ -801,7 +810,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-6 sm:px-10 py-4 border-t border-[#E6ECF5] bg-white flex items-center justify-between text-[11px] text-[#64748B]">
+        <div className="px-6 sm:px-10 py-4 border-t border-[#E6ECF5] bg-white flex items-center justify-between text-[11px] text-slate-600">
           <span className="font-semibold text-[#0F172A]">TrueMotion QC</span>
           <span>TMQC Authenticated Seller Portal</span>
         </div>
@@ -812,38 +821,40 @@ export const LoginView: React.FC<LoginViewProps> = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/40 backdrop-blur-xs">
           <div className="w-full max-w-md bg-white border border-[#E6ECF5] rounded-2xl p-6 shadow-2xl relative space-y-4 text-[#0F172A]">
             <button
+              type="button"
               onClick={() => {
                 setShowForgotModal(false);
                 setForgotSuccess(false);
               }}
-              className="absolute top-4 right-4 text-[#94A3B8] hover:text-[#0F172A] cursor-pointer"
+              aria-label="Close password recovery modal"
+              className="absolute top-3 right-3 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl text-slate-600 hover:text-[#0F172A] hover:bg-slate-100 cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 pr-10">
               <div className="p-2.5 rounded-xl bg-[#EAF0FF] text-[#0A22B8]">
                 <KeyRound className="w-5 h-5" />
               </div>
               <div>
                 <h3 className="text-lg font-bold text-[#0F172A]">Reset Atelier Passkey</h3>
-                <p className="text-xs text-[#64748B]">Encrypted account recovery</p>
+                <p className="text-xs text-slate-600">Encrypted account recovery</p>
               </div>
             </div>
 
             {forgotSuccess ? (
-              <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs space-y-2">
+              <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs space-y-3">
                 <div className="flex items-center gap-2 font-bold text-[#0A22B8]">
                   <CheckCircle2 className="w-4 h-4 text-[#0A22B8]" />
                   <span>Recovery Instructions Dispatched</span>
                 </div>
-                <p className="text-[#475569] text-[11px] leading-relaxed">
+                <p className="text-slate-600 text-xs leading-relaxed">
                   A secure passkey reset link has been routed to <strong>{forgotEmail}</strong>. Please check your inbox and return to sign in.
                 </p>
                 <button
                   type="button"
                   onClick={() => setShowForgotModal(false)}
-                  className="mt-2 w-full py-2.5 bg-[#0A22B8] hover:bg-[#081B9A] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                  className="mt-2 w-full min-h-[44px] py-2.5 px-4 bg-[#0A22B8] hover:bg-[#081B9A] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                 >
                   Return to Sign In
                 </button>
@@ -856,7 +867,7 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                 }}
                 className="space-y-3"
               >
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-slate-600">
                   Enter your registered atelier email address to receive account recovery instructions.
                 </p>
                 <input
@@ -864,12 +875,13 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                   value={forgotEmail}
                   onChange={(e) => setForgotEmail(e.target.value)}
                   placeholder="founder@youratelier.com"
-                  className="w-full px-3.5 py-2.5 bg-white border border-[#E2E8F0] focus:border-[#0A22B8] rounded-xl text-xs text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15"
+                  aria-label="Recovery email address"
+                  className="w-full min-h-[44px] px-3.5 py-2.5 bg-white border border-[#E2E8F0] focus:border-[#0A22B8] rounded-xl text-xs text-[#0F172A] placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-[#0A22B8]/15"
                   required
                 />
                 <button
                   type="submit"
-                  className="w-full py-2.5 bg-[#0A22B8] hover:bg-[#081B9A] text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] py-2.5 px-4 bg-[#0A22B8] hover:bg-[#081B9A] text-white font-semibold text-xs rounded-xl transition-colors cursor-pointer"
                 >
                   Send Recovery Instructions
                 </button>
@@ -878,6 +890,6 @@ export const LoginView: React.FC<LoginViewProps> = () => {
           </div>
         </div>
       )}
-    </div>
+    </main>
   );
 };
