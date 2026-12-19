@@ -1,25 +1,59 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { CheckCircle2, AlertTriangle } from 'lucide-react';
 import { AppProvider, useApp } from './context/AppContext';
-import { Navbar } from './components/layout/Navbar';
-import { Sidebar } from './components/layout/Sidebar';
 import { LoginView } from './components/auth/LoginView';
-import { ApplicationStatusView } from './components/auth/ApplicationStatusView';
-import { SellerOnboardingWizard } from './components/onboarding/SellerOnboardingWizard';
-import { LoginSplashTransition } from './components/auth/LoginSplashTransition';
-import { DashboardOverview } from './components/dashboard/DashboardOverview';
-import { ProductsView } from './components/products/ProductsView';
-import { AddProductWizard } from './components/products/AddProductWizard';
-import { InventoryView } from './components/inventory/InventoryView';
-import { VerificationView } from './components/verification/VerificationView';
-import { OrdersView } from './components/orders/OrdersView';
-import { EarningsView } from './components/earnings/EarningsView';
-import { AnalyticsView } from './components/analytics/AnalyticsView';
-import { ReportsView } from './components/reports/ReportsView';
-import { ProfileAndSecurityView } from './components/profile/ProfileAndSecurityView';
 
-const luxuryEase: [number, number, number, number] = [0.22, 1, 0.36, 1];
+const Navbar = lazy(() =>
+  import('./components/layout/Navbar').then((m) => ({ default: m.Navbar }))
+);
+const Sidebar = lazy(() =>
+  import('./components/layout/Sidebar').then((m) => ({ default: m.Sidebar }))
+);
+const ApplicationStatusView = lazy(() =>
+  import('./components/auth/ApplicationStatusView').then((m) => ({ default: m.ApplicationStatusView }))
+);
+const SellerOnboardingWizard = lazy(() =>
+  import('./components/onboarding/SellerOnboardingWizard').then((m) => ({ default: m.SellerOnboardingWizard }))
+);
+const LoginSplashTransition = lazy(() =>
+  import('./components/auth/LoginSplashTransition').then((m) => ({ default: m.LoginSplashTransition }))
+);
+const DashboardOverview = lazy(() =>
+  import('./components/dashboard/DashboardOverview').then((m) => ({ default: m.DashboardOverview }))
+);
+const ProductsView = lazy(() =>
+  import('./components/products/ProductsView').then((m) => ({ default: m.ProductsView }))
+);
+const AddProductWizard = lazy(() =>
+  import('./components/products/AddProductWizard').then((m) => ({ default: m.AddProductWizard }))
+);
+const InventoryView = lazy(() =>
+  import('./components/inventory/InventoryView').then((m) => ({ default: m.InventoryView }))
+);
+const VerificationView = lazy(() =>
+  import('./components/verification/VerificationView').then((m) => ({ default: m.VerificationView }))
+);
+const OrdersView = lazy(() =>
+  import('./components/orders/OrdersView').then((m) => ({ default: m.OrdersView }))
+);
+const EarningsView = lazy(() =>
+  import('./components/earnings/EarningsView').then((m) => ({ default: m.EarningsView }))
+);
+const AnalyticsView = lazy(() =>
+  import('./components/analytics/AnalyticsView').then((m) => ({ default: m.AnalyticsView }))
+);
+const ReportsView = lazy(() =>
+  import('./components/reports/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const ProfileAndSecurityView = lazy(() =>
+  import('./components/profile/ProfileAndSecurityView').then((m) => ({ default: m.ProfileAndSecurityView }))
+);
+
+const SectionLoader: React.FC = () => (
+  <div className="min-h-[240px] w-full flex items-center justify-center p-8">
+    <div className="w-6 h-6 border-2 border-[#0A22B8]/20 border-t-[#0A22B8] rounded-full animate-spin" />
+  </div>
+);
 
 const MainAppContent: React.FC = () => {
   const { 
@@ -38,7 +72,6 @@ const MainAppContent: React.FC = () => {
   const [showLoginSplash, setShowLoginSplash] = useState<boolean>(false);
   const [isResubmittingKyc, setIsResubmittingKyc] = useState<boolean>(false);
   const wasLoggedInRef = useRef<boolean>(isLoggedIn);
-  const shouldReduceMotion = useReducedMotion();
 
   // Redirect to dashboard if activeSection is somehow 'support'
   useEffect(() => {
@@ -58,15 +91,18 @@ const MainAppContent: React.FC = () => {
   // If verifying saved session from Supabase on app load, show clean loading state
   if (isVerifyingSession) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-[#060D1A] via-[#0A1529] to-[#050B16] flex flex-col items-center justify-center p-6 text-[#F8FAFC] font-sans">
+      <main className="min-h-screen bg-gradient-to-b from-[#060D1A] via-[#0A1529] to-[#050B16] flex flex-col items-center justify-center p-6 text-[#F8FAFC] font-sans">
         <img
-          src="/tm-logo.png"
+          src="/tm-logo.webp"
           alt="TrueMotion QC"
+          width={64}
+          height={64}
+          fetchPriority="high"
           className="w-16 h-16 rounded-2xl object-cover border border-slate-300/20 shadow-2xl mb-4"
         />
         <div className="w-7 h-7 border-2 border-slate-300/20 border-t-[#93C5FD] rounded-full animate-spin mb-3" />
         <p className="text-sm font-medium text-[#CBD5E1] tracking-wide">Authenticating Atelier Credentials...</p>
-      </div>
+      </main>
     );
   }
 
@@ -95,67 +131,43 @@ const MainAppContent: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-[#2B1218] overflow-x-hidden selection:bg-[#3A101C]/15 selection:text-[#3A101C] relative">
+    <div className="min-h-screen bg-[#F5F8FE] text-[#0F172A] overflow-x-hidden selection:bg-[#0A22B8]/15 selection:text-[#0A22B8] relative">
       {/* Cinematic Post-Login Splash Transition */}
-      <AnimatePresence>
-        {showLoginSplash && (
+      {showLoginSplash && (
+        <Suspense fallback={null}>
           <LoginSplashTransition onComplete={() => setShowLoginSplash(false)} />
-        )}
-      </AnimatePresence>
+        </Suspense>
+      )}
 
-      <AnimatePresence mode="wait">
-        {currentStage === 'login' && (
-          <motion.div
-            key="login"
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: 6 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: -6 }}
-            transition={{ duration: 0.3, ease: luxuryEase }}
-            className="w-full min-h-screen"
-          >
-            <LoginView />
-          </motion.div>
-        )}
+      {currentStage === 'login' && (
+        <div className="w-full min-h-screen">
+          <LoginView />
+        </div>
+      )}
 
-        {currentStage === 'onboarding' && (
-          <motion.div
-            key="onboarding"
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: 6 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: -6 }}
-            transition={{ duration: 0.3, ease: luxuryEase }}
-            className="w-full min-h-screen"
-          >
+      {currentStage === 'onboarding' && (
+        <Suspense fallback={<SectionLoader />}>
+          <div className="w-full min-h-screen">
             <SellerOnboardingWizard
               onSubmitted={() => setIsResubmittingKyc(false)}
             />
-          </motion.div>
-        )}
+          </div>
+        </Suspense>
+      )}
 
-        {currentStage === 'pending_approval' && (
-          <motion.div
-            key="pending_approval"
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: 6 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: -6 }}
-            transition={{ duration: 0.3, ease: luxuryEase }}
-            className="w-full min-h-screen"
-          >
+      {currentStage === 'pending_approval' && (
+        <Suspense fallback={<SectionLoader />}>
+          <div className="w-full min-h-screen">
             <ApplicationStatusView
               onEditAndResubmit={() => setIsResubmittingKyc(true)}
             />
-          </motion.div>
-        )}
+          </div>
+        </Suspense>
+      )}
 
-        {currentStage === 'workstation' && (
-          <motion.div
-            key={showLoginSplash ? 'workstation-splash-hold' : 'workstation-reveal'}
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: 6 }}
-            animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
-            exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, y: -6 }}
-            transition={{ duration: 0.32, ease: luxuryEase }}
-            className="h-screen w-full overflow-hidden flex bg-[#F5F8FE] bg-canvas-grid relative"
-          >
+      {currentStage === 'workstation' && (
+        <Suspense fallback={<SectionLoader />}>
+          <div className="h-screen w-full overflow-hidden flex bg-[#F5F8FE] bg-canvas-grid relative">
             {/* Collapsible Sidebar */}
             <Sidebar />
 
@@ -164,15 +176,8 @@ const MainAppContent: React.FC = () => {
               <Navbar />
 
               <main className="flex-1 p-5 sm:p-6 lg:p-7 max-w-[1380px] w-full mx-auto">
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={activeSection}
-                    initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                    animate={shouldReduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                    exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                    transition={{ duration: 0.28, ease: luxuryEase }}
-                    className="w-full"
-                  >
+                <Suspense fallback={<SectionLoader />}>
+                  <div key={activeSection} className="w-full">
                     {activeSection === 'dashboard' && <DashboardOverview isReady={!showLoginSplash} />}
                     {activeSection === 'products' && <ProductsView />}
                     {activeSection === 'add-product' && (
@@ -191,44 +196,38 @@ const MainAppContent: React.FC = () => {
                     {!['products', 'add-product', 'inventory', 'verification', 'orders', 'earnings', 'analytics', 'reports', 'profile', 'security', 'activity', 'settings'].includes(activeSection as string) && activeSection !== 'dashboard' && (
                       <DashboardOverview isReady={!showLoginSplash} />
                     )}
-                  </motion.div>
-                </AnimatePresence>
+                  </div>
+                </Suspense>
               </main>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </Suspense>
+      )}
 
       {/* Dedicated Full-Screen Add Product Wizard */}
-      <AnimatePresence>
-        {openAddProductWizard && activeSection !== 'add-product' && (
+      {openAddProductWizard && activeSection !== 'add-product' && (
+        <Suspense fallback={null}>
           <AddProductWizard onClose={() => setOpenAddProductWizard(false)} />
-        )}
-      </AnimatePresence>
+        </Suspense>
+      )}
 
       {/* Global Confirmation Toast */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
-            transition={{ duration: 0.22, ease: luxuryEase }}
-            className={`fixed bottom-5 right-5 z-[60] flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold font-sans max-w-md ${
-              toastVariant === 'warning'
-                ? 'bg-amber-950 text-amber-50 border-amber-500/40'
-                : 'bg-[#0B1A4B] text-white border-white/15'
-            }`}
-          >
-            {toastVariant === 'warning' ? (
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            )}
-            <span className="leading-snug">{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {toastMessage && (
+        <div
+          className={`fixed bottom-5 right-5 z-[60] flex items-center gap-2.5 px-4 py-3 rounded-2xl border shadow-xl text-xs font-semibold font-sans max-w-md transition-all duration-200 ${
+            toastVariant === 'warning'
+              ? 'bg-amber-950 text-amber-50 border-amber-500/40'
+              : 'bg-[#0B1A4B] text-white border-white/15'
+          }`}
+        >
+          {toastVariant === 'warning' ? (
+            <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          )}
+          <span className="leading-snug">{toastMessage}</span>
+        </div>
+      )}
     </div>
   );
 };

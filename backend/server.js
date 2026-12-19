@@ -126,8 +126,8 @@ const formatSeller = (row) => {
     pan: pan,
     panNumber: pan,
     gstin: row.gstin || '',
-    avatarUrl: row.avatar_url || row.avatarUrl || '/images/seller_avatar_portrait_1794326164878.jpg',
-    avatar_url: row.avatar_url || row.avatarUrl || '/images/seller_avatar_portrait_1794326164878.jpg',
+    avatarUrl: row.avatar_url || row.avatarUrl || '/images/seller_avatar_portrait_1794326164878.webp',
+    avatar_url: row.avatar_url || row.avatarUrl || '/images/seller_avatar_portrait_1794326164878.webp',
     accountStatus: calculatedAccountStatus,
     account_status: calculatedAccountStatus,
     kycStatus: kyc,
@@ -286,7 +286,7 @@ const formatOrderWithRedaction = (row) => {
       sku: prodSku,
       price: amt,
       quantity: qty,
-      image: '/images/product_burgundy_watch.jpg'
+      image: '/images/product_burgundy_watch.webp'
     }
   ];
 
@@ -1158,7 +1158,7 @@ const handleKycSubmit = async (req, res) => {
     const finalBackFileName = aadhaarBackFileName || (backFile ? backFile.originalname : 'aadhaar_card_back.pdf');
 
     // Upload live webcam selfie directly to Supabase Storage bucket 'kyc-docs'
-    let rawSelfie = selfieDataUrl || selfie_url || '/images/seller_avatar_portrait_1794326164878.jpg';
+    let rawSelfie = selfieDataUrl || selfie_url || '/images/seller_avatar_portrait_1794326164878.webp';
     let publicSelfieUrl = rawSelfie;
     if (rawSelfie && rawSelfie.startsWith('data:')) {
       try {
@@ -1740,7 +1740,7 @@ app.post('/api/products', uploadProductFiles.any(), async (req, res) => {
     }
 
     if (uploadedPhotos.length === 0) {
-      uploadedPhotos.push('/images/product_burgundy_watch.jpg');
+      uploadedPhotos.push('/images/product_burgundy_watch.webp');
     }
 
     if (!videoUrl) {
@@ -2405,7 +2405,7 @@ app.post('/api/orders/:id/evidence', async (req, res) => {
       timestamp: new Date().toISOString(),
       packageWeightKg: packageWeightKg || 1.45,
       notes: notes || 'Security tamper seal verified intact before vault dispatch.',
-      photos: photos || ['/images/product_burgundy_watch.jpg'],
+      photos: photos || ['/images/product_burgundy_watch.webp'],
       hasVideoProof: Boolean(hasVideoProof)
     };
     const nowIso = new Date().toISOString();

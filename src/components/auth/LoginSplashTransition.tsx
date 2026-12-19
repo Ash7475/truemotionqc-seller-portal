@@ -118,8 +118,10 @@ export const LoginSplashTransition: React.FC<LoginSplashTransitionProps> = ({ on
         />
         <div className="relative z-10 flex flex-col items-center text-center px-6">
           <img
-            src="/tm-logo.png"
+            src="/tm-logo.webp"
             alt="TrueMotion QC"
+            width={96}
+            height={96}
             className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-slate-300/20 shadow-2xl"
           />
           <h1 className="pt-5 flex items-center justify-center gap-2.5 text-3xl sm:text-4xl font-bold tracking-tight text-[#F8FAFC]">
@@ -217,8 +219,10 @@ export const LoginSplashTransition: React.FC<LoginSplashTransitionProps> = ({ on
       >
         {/* TM Crown Logo Image */}
         <img
-          src="/tm-logo.png"
+          src="/tm-logo.webp"
           alt="TrueMotion QC"
+          width={96}
+          height={96}
           className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border border-slate-300/20 shadow-[0_16px_48px_rgba(0,0,0,0.55)]"
         />
 

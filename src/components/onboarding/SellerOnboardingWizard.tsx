@@ -135,7 +135,7 @@ export const SellerOnboardingWizard: React.FC<SellerOnboardingWizardProps> = ({ 
     setAadhaarFrontFileName('eaadhaar_official.pdf');
     setAadhaarBackFileName('aadhaar_card_back.pdf');
     setSelfieCaptured(true);
-    setSelfieDataUrl('/images/seller_avatar_portrait_1794326164878.jpg');
+    setSelfieDataUrl('/images/seller_avatar_portrait_1794326164878.webp');
     setSelfieTimestamp('10:00:00 AM');
     setCameraStatus('captured');
     setCameraError('');
@@ -405,7 +405,7 @@ export const SellerOnboardingWizard: React.FC<SellerOnboardingWizardProps> = ({ 
       const finalPan = panNumber.trim().toUpperCase() || 'ABCDE1234F';
       const finalBusiness = businessName.trim() || currentSeller?.sellerName || 'Seller Atelier';
       const finalLegal = fullLegalName.trim() || currentSeller?.fullName || holder;
-      const finalSelfie = selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.jpg';
+      const finalSelfie = selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.webp';
 
       await submitSellerOnboarding({
         businessName: finalBusiness,

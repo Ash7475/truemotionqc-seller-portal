@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
 import {
   ArrowRight,
   ArrowLeft,
@@ -15,13 +14,10 @@ import {
 import { useApp } from '../../context/AppContext';
 import { SellerProfile } from '../../types';
 import { TrueMotionQCLogo } from '../common/TrueMotionQCLogo';
-import heroBurgundyHorology from '../../assets/images/hero_burgundy_horology.jpg';
 
 interface LoginViewProps {
   onOpenRegister?: () => void;
 }
-
-const luxuryEase: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 export const LoginView: React.FC<LoginViewProps> = () => {
   const { verifyCredentials, createAccount, login, loginDemoSeller, signInWithGoogle, verifyLoginOtp, resendLoginOtp } = useApp();
@@ -33,6 +29,18 @@ export const LoginView: React.FC<LoginViewProps> = () => {
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isDesktopViewport, setIsDesktopViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const onChange = (e: MediaQueryListEvent) => setIsDesktopViewport(e.matches);
+    setIsDesktopViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const isLocalhost = typeof window !== 'undefined' && (
     window.location.hostname === 'localhost' ||
@@ -294,20 +302,14 @@ export const LoginView: React.FC<LoginViewProps> = () => {
   return (
     <main className="min-h-screen w-full bg-[#F5F8FE] bg-canvas-grid flex flex-col lg:flex-row overflow-x-hidden selection:bg-[#0A22B8]/15 selection:text-[#0A22B8] relative">
       {/* Royal Cobalt OTP Toast Banner */}
-      <AnimatePresence>
-        {toastMessage && (
-          <motion.div
-            initial={{ opacity: 0, y: -14, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -12, scale: 0.96 }}
-            transition={{ duration: 0.25, ease: luxuryEase }}
-            className="fixed top-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0A22B8] text-white border border-white/20 shadow-xl text-xs font-semibold"
-          >
-            <MailCheck className="w-4 h-4 text-[#93C5FD] shrink-0" />
-            <span>{toastMessage}</span>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {toastMessage && (
+        <div
+          className="fixed top-5 right-5 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#0A22B8] text-white border border-white/20 shadow-xl text-xs font-semibold transition-all duration-200"
+        >
+          <MailCheck className="w-4 h-4 text-[#93C5FD] shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
 
       {/* LEFT COLUMN: 46% Width, Royal Cobalt Blue Gradient Showcase */}
       <div className="w-full lg:w-[46%] bg-gradient-to-br from-[#0D2CD4] via-[#0A22B8] to-[#071991] text-white flex flex-col justify-between p-6 sm:p-10 lg:p-12 xl:p-14 border-b lg:border-b-0 lg:border-r border-[#E6ECF5] relative shrink-0 overflow-hidden shadow-2xl">
@@ -347,13 +349,19 @@ export const LoginView: React.FC<LoginViewProps> = () => {
 
           {/* Flat-Lay Showcase (desktop) */}
           <div className="hidden lg:block relative max-w-lg">
-            <div className="relative rounded-2xl overflow-hidden border border-white/20 bg-[#071991]/50 shadow-2xl group">
-              <div className="aspect-[16/10] w-full overflow-hidden relative">
-                <img
-                  src={heroBurgundyHorology}
-                  alt="Luxury rose-gold mechanical chronograph"
-                  className="w-full h-full object-cover object-center transform group-hover:scale-[1.03] transition-transform duration-700 ease-out"
-                />
+            <div className="relative rounded-2xl overflow-hidden border border-white/20 bg-gradient-to-br from-[#0B1E75] via-[#071991] to-[#040E4D] shadow-2xl group">
+              <div className="aspect-[16/10] w-full overflow-hidden relative bg-gradient-to-br from-[#0B1E75] via-[#071991] to-[#040E4D]">
+                {isDesktopViewport && (
+                  <img
+                    src="/images/hero_burgundy_horology.webp"
+                    alt="Luxury rose-gold mechanical chronograph"
+                    width={960}
+                    height={600}
+                    fetchPriority="high"
+                    decoding="async"
+                    className="w-full h-full object-cover object-center transform group-hover:scale-[1.03] transition-transform duration-700 ease-out"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-[#071991]/80 via-transparent to-transparent" />
               </div>
 
@@ -401,16 +409,11 @@ export const LoginView: React.FC<LoginViewProps> = () => {
         {/* Central White Form Card */}
         <div className="flex-1 flex items-center justify-center p-6 sm:p-10">
           <div className="max-w-md w-full bg-white border border-[#E6ECF5] rounded-2xl p-6 sm:p-8 shadow-[0_4px_20px_rgba(10,34,184,0.04)] overflow-hidden">
-            <AnimatePresence mode="wait">
-              {authStep === 'login' ? (
-                <motion.div
-                  key="auth-step-login"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: luxuryEase }}
-                  className="space-y-5"
-                >
+            {authStep === 'login' ? (
+              <div
+                key="auth-step-login"
+                className="space-y-5"
+              >
                   {/* Segmented Tab Switcher */}
                   <div className="bg-[#F1F5F9] border border-[#E2E8F0] rounded-xl p-1.5 grid grid-cols-2 gap-3 text-xs">
                     <button
@@ -677,14 +680,10 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                       Instant access with multi-state watches, apparel, accessories &amp; verified escrow data.
                     </p>
                   </div>
-                </motion.div>
+                </div>
               ) : (
-                <motion.div
+                <div
                   key="auth-step-otp"
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25, ease: luxuryEase }}
                   className="space-y-5"
                 >
                   {/* Header */}
@@ -803,9 +802,8 @@ export const LoginView: React.FC<LoginViewProps> = () => {
                       </button>
                     </div>
                   </div>
-                </motion.div>
+                </div>
               )}
-            </AnimatePresence>
           </div>
         </div>
 

@@ -30,8 +30,12 @@ export const TrueMotionQCLogo: React.FC<TrueMotionQCLogoProps> = ({
   return (
     <div className={`inline-flex items-center gap-2.5 select-none ${className}`}>
       <img
-        src="/tm-logo.png"
+        src="/tm-logo.webp"
         alt="TrueMotion QC"
+        width={44}
+        height={44}
+        decoding="async"
+        fetchPriority="high"
         className={`${imgSizeClass} object-cover shrink-0 shadow-xs`}
       />
 

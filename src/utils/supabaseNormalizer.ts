@@ -228,7 +228,7 @@ export function normalizeSeller(raw: any): Seller {
     kycStatus = 'NOT_SUBMITTED';
   }
 
-  const selfieUrl = raw.selfie_url || raw.selfieUrl || raw.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.jpg';
+  const selfieUrl = raw.selfie_url || raw.selfieUrl || raw.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.webp';
   const bankName = raw.bank_name || raw.bankName || raw.bankInstitution || '';
   const accountNumber = raw.account_number || raw.accountNumber || '';
   const ifscCode = (raw.ifsc_code || raw.ifscCode || '').trim().toUpperCase();

@@ -374,7 +374,7 @@ export const Navbar: React.FC = () => {
             className="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-full hover:bg-[#F1F5F9] transition-colors cursor-pointer group"
           >
             <img
-              src={currentSeller?.avatarUrl || '/images/seller_avatar_portrait_1794326164878.jpg'}
+              src={currentSeller?.avatarUrl || '/images/seller_avatar_portrait_1794326164878.webp'}
               alt={firstName}
               referrerPolicy="no-referrer"
               className="w-8 h-8 rounded-full object-cover border border-[#E2E8F0] shadow-xs shrink-0"

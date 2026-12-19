@@ -17,6 +17,14 @@ function isValidCandidateUrl(url: unknown): url is string {
   );
 }
 
+function normalizeLocalAssetExt(url: string): string {
+  const trimmed = url.trim();
+  if (trimmed.startsWith('/images/') && trimmed.endsWith('.jpg')) {
+    return `${trimmed.slice(0, -4)}.webp`;
+  }
+  return trimmed;
+}
+
 /**
  * Safely extracts the first valid product image URL across all schema shapes:
  * - product.macro_photos (array or JSON string)
@@ -37,16 +45,16 @@ export function getProductImage(product?: any): string {
   if (rawMacro) {
     if (Array.isArray(rawMacro) && rawMacro.length > 0) {
       const match = rawMacro.find(isValidCandidateUrl);
-      if (match) return match.trim();
+      if (match) return normalizeLocalAssetExt(match);
     } else if (typeof rawMacro === 'string') {
       try {
         const parsed = JSON.parse(rawMacro);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const match = parsed.find(isValidCandidateUrl);
-          if (match) return match.trim();
+          if (match) return normalizeLocalAssetExt(match);
         }
       } catch {
-        if (isValidCandidateUrl(rawMacro)) return rawMacro.trim();
+        if (isValidCandidateUrl(rawMacro)) return normalizeLocalAssetExt(rawMacro);
       }
     }
   }
@@ -54,39 +62,39 @@ export function getProductImage(product?: any): string {
   // 2. Check macro_photo_urls
   if (Array.isArray(product.macro_photo_urls) && product.macro_photo_urls.length > 0) {
     const match = product.macro_photo_urls.find(isValidCandidateUrl);
-    if (match) return match.trim();
+    if (match) return normalizeLocalAssetExt(match);
   }
 
   // 3. Check images array
   if (Array.isArray(product.images) && product.images.length > 0) {
     const match = product.images.find(isValidCandidateUrl);
-    if (match) return match.trim();
+    if (match) return normalizeLocalAssetExt(match);
   } else if (typeof product.images === 'string') {
     try {
       const parsed = JSON.parse(product.images);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const match = parsed.find(isValidCandidateUrl);
-        if (match) return match.trim();
+        if (match) return normalizeLocalAssetExt(match);
       }
     } catch {
-      if (isValidCandidateUrl(product.images)) return product.images.trim();
+      if (isValidCandidateUrl(product.images)) return normalizeLocalAssetExt(product.images);
     }
   }
 
   // 4. Check image_url
   if (isValidCandidateUrl(product.image_url)) {
-    return product.image_url.trim();
+    return normalizeLocalAssetExt(product.image_url);
   }
 
   // 5. Check image
   if (isValidCandidateUrl(product.image)) {
-    return product.image.trim();
+    return normalizeLocalAssetExt(product.image);
   }
 
   // 6. Check anglePhotos object
   if (product.anglePhotos && typeof product.anglePhotos === 'object') {
     const firstVal = Object.values(product.anglePhotos).find(isValidCandidateUrl);
-    if (firstVal && typeof firstVal === 'string') return firstVal.trim();
+    if (firstVal && typeof firstVal === 'string') return normalizeLocalAssetExt(firstVal);
   }
 
   return FALLBACK_PRODUCT_IMAGE;

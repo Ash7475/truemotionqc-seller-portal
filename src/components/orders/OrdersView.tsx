@@ -334,7 +334,7 @@ export const OrdersView: React.FC = () => {
     submitPackingEvidence(selectedOrderForEvidence.id, {
       packageWeightKg: packageWeight,
       notes: packingNotes || 'Security tamper seal verified intact before direct express courier dispatch.',
-      photos: ['/images/artisan_ceramic_vase_1794924085171.jpg'],
+      photos: ['/images/artisan_ceramic_vase_1794924085171.webp'],
       hasVideoProof
     });
 

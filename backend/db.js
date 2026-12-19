@@ -340,7 +340,7 @@ if (sellerCount === 0) {
     'Evelyn Claire Dubois',
     '450 Rue Saint-Honoré, Suite 4B, Paris / New York',
     'FR-948201948',
-    '/images/seller_avatar_portrait_1794326164878.jpg',
+    '/images/seller_avatar_portrait_1794326164878.webp',
     'approved',
     'VERIFIED',
     'APP-2025-10492',
@@ -391,7 +391,7 @@ if (false && productCount === 0) {
     42500,
     5,
     'ACTIVE',
-    JSON.stringify(['/images/product_burgundy_watch.jpg', '/images/hero_burgundy_horology.jpg']),
+    JSON.stringify(['/images/product_burgundy_watch.webp', '/images/hero_burgundy_horology.webp']),
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     '2026-09-10T14:00:00Z',
     'SKU-9426009',
@@ -399,7 +399,7 @@ if (false && productCount === 0) {
     2,
     'Rose-gold mechanical dress chronograph featuring deep burgundy sunburst dial, hand-stitched alligator strap, and exhibition sapphire caseback.',
     'approved',
-    JSON.stringify(['/images/product_burgundy_watch.jpg']),
+    JSON.stringify(['/images/product_burgundy_watch.webp']),
     JSON.stringify({
       brand: 'Atelier Dubois Horlogerie',
       model: 'Chronomètre Bordeaux 40mm',
@@ -410,12 +410,12 @@ if (false && productCount === 0) {
       condition: 'Brand New In Box'
     }),
     JSON.stringify({
-      dial: '/images/product_burgundy_watch.jpg',
-      case: '/images/hero_burgundy_horology.jpg',
-      crown: '/images/product_burgundy_watch.jpg',
-      back: '/images/hero_burgundy_horology.jpg',
-      clasp: '/images/product_burgundy_watch.jpg',
-      serial: '/images/hero_burgundy_horology.jpg'
+      dial: '/images/product_burgundy_watch.webp',
+      case: '/images/hero_burgundy_horology.webp',
+      crown: '/images/product_burgundy_watch.webp',
+      back: '/images/hero_burgundy_horology.webp',
+      clasp: '/images/product_burgundy_watch.webp',
+      serial: '/images/hero_burgundy_horology.webp'
     }),
     JSON.stringify({
       fileName: 'TM-QC-SEAL-9426009.mp4',
@@ -436,7 +436,7 @@ if (false && productCount === 0) {
     42500,
     4,
     'ACTIVE',
-    JSON.stringify(['/images/product_burgundy_apparel.jpg', '/images/hero_burgundy_horology.jpg']),
+    JSON.stringify(['/images/product_burgundy_apparel.webp', '/images/hero_burgundy_horology.webp']),
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     '2026-09-20T16:45:00Z',
     'SKU-9325005',
@@ -444,7 +444,7 @@ if (false && productCount === 0) {
     2,
     'Double-faced pure Italian cashmere single-breasted overcoat in signature deep oxblood burgundy with horn buttons and silk cupro lining.',
     'approved',
-    JSON.stringify(['/images/product_burgundy_apparel.jpg']),
+    JSON.stringify(['/images/product_burgundy_apparel.webp']),
     JSON.stringify({
       brand: 'Atelier Dubois Tailoring',
       model: 'Sartorial Bordeaux 2026',
@@ -454,12 +454,12 @@ if (false && productCount === 0) {
       condition: 'Brand New with Garment Bag'
     }),
     JSON.stringify({
-      front: '/images/product_burgundy_apparel.jpg',
-      collar: '/images/hero_burgundy_horology.jpg',
-      cuff: '/images/product_burgundy_apparel.jpg',
-      fabric: '/images/hero_burgundy_horology.jpg',
-      tag: '/images/product_burgundy_apparel.jpg',
-      buttons: '/images/hero_burgundy_horology.jpg'
+      front: '/images/product_burgundy_apparel.webp',
+      collar: '/images/hero_burgundy_horology.webp',
+      cuff: '/images/product_burgundy_apparel.webp',
+      fabric: '/images/hero_burgundy_horology.webp',
+      tag: '/images/product_burgundy_apparel.webp',
+      buttons: '/images/hero_burgundy_horology.webp'
     }),
     JSON.stringify({
       fileName: 'TM-QC-SEAL-9325005.mp4',
@@ -480,7 +480,7 @@ if (false && productCount === 0) {
     42500,
     3,
     'ACTIVE',
-    JSON.stringify(['/images/product_burgundy_leather.jpg', '/images/hero_burgundy_horology.jpg']),
+    JSON.stringify(['/images/product_burgundy_leather.webp', '/images/hero_burgundy_horology.webp']),
     'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
     '2026-10-01T10:00:00Z',
     'SKU-9426003',
@@ -488,7 +488,7 @@ if (false && productCount === 0) {
     1,
     'Hand-patinated full-grain Florentine calfskin briefcase with solid brass hardware, structured laptop compartment, and burgundy suede interior.',
     'approved',
-    JSON.stringify(['/images/product_burgundy_leather.jpg']),
+    JSON.stringify(['/images/product_burgundy_leather.webp']),
     JSON.stringify({
       brand: 'Atelier Dubois Maroquinerie',
       model: 'Malle Bordeaux Briefcase',
@@ -497,12 +497,12 @@ if (false && productCount === 0) {
       condition: 'New with Dust Bag & Authenticity Booklet'
     }),
     JSON.stringify({
-      front: '/images/product_burgundy_leather.jpg',
-      corner: '/images/hero_burgundy_horology.jpg',
-      hardware: '/images/product_burgundy_leather.jpg',
-      interior: '/images/hero_burgundy_horology.jpg',
-      strap: '/images/product_burgundy_leather.jpg',
-      stamp: '/images/hero_burgundy_horology.jpg'
+      front: '/images/product_burgundy_leather.webp',
+      corner: '/images/hero_burgundy_horology.webp',
+      hardware: '/images/product_burgundy_leather.webp',
+      interior: '/images/hero_burgundy_horology.webp',
+      strap: '/images/product_burgundy_leather.webp',
+      stamp: '/images/hero_burgundy_horology.webp'
     }),
     JSON.stringify({
       fileName: 'TM-QC-SEAL-9426003.mp4',
@@ -561,7 +561,7 @@ if (false && orderCount === 0) {
         sku: 'SKU-9426009',
         price: 42500,
         quantity: 1,
-        image: '/images/product_burgundy_watch.jpg'
+        image: '/images/product_burgundy_watch.webp'
       }
     ]),
     42500,
@@ -578,7 +578,7 @@ if (false && orderCount === 0) {
       timestamp: '2026-01-21T11:00:00Z',
       packageWeightKg: 1.45,
       notes: 'Calibrated micro-scale weight verified with laser hologram seal.',
-      photos: ['/images/product_burgundy_watch.jpg'],
+      photos: ['/images/product_burgundy_watch.webp'],
       hasVideoProof: true
     })
   );
@@ -609,7 +609,7 @@ if (false && orderCount === 0) {
         sku: 'SKU-9426009',
         price: 42500,
         quantity: 1,
-        image: '/images/product_burgundy_watch.jpg'
+        image: '/images/product_burgundy_watch.webp'
       }
     ]),
     42500,
@@ -626,7 +626,7 @@ if (false && orderCount === 0) {
       timestamp: '2026-01-27T14:30:00Z',
       packageWeightKg: 1.5,
       notes: 'Inspected tamper-proof seal and macro certificate enclosed.',
-      photos: ['/images/product_burgundy_watch.jpg'],
+      photos: ['/images/product_burgundy_watch.webp'],
       hasVideoProof: true
     })
   );
@@ -657,7 +657,7 @@ if (false && orderCount === 0) {
         sku: 'SKU-9426003',
         price: 42500,
         quantity: 1,
-        image: '/images/product_burgundy_leather.jpg'
+        image: '/images/product_burgundy_leather.webp'
       }
     ]),
     42500,

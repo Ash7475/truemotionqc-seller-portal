@@ -148,16 +148,16 @@ export function getCategoryFallbackImage(category?: string): string {
   switch (key) {
     case 'watches':
     case 'timepieces':
-      return '/images/product_chronograph_watch_1794326161832.jpg';
+      return '/images/product_chronograph_watch_1794326161832.webp';
     case 'apparel':
-      return '/images/product_designer_coat_1794326163228.jpg';
+      return '/images/product_designer_coat_1794326163228.webp';
     case 'accessories':
     case 'leather_goods':
-      return '/images/product_leather_bag_1794326164222.jpg';
+      return '/images/product_leather_bag_1794326164222.webp';
     case 'electronics':
-      return '/images/product_studio_headphones_1794326162702.jpg';
+      return '/images/product_studio_headphones_1794326162702.webp';
     default:
-      return '/images/product_chronograph_watch_1794326161832.jpg';
+      return '/images/product_chronograph_watch_1794326161832.webp';
   }
 }
 
@@ -177,47 +177,47 @@ export function getSampleAnglePhotosForCategory(category?: ProductCategory | str
 
   const poolByCategory: Record<string, string[]> = {
     watches: [
-      '/images/product_burgundy_watch.jpg',
-      '/images/hero_burgundy_horology.jpg',
-      '/images/watch_macro_dial_crown_1794924992900.jpg',
-      '/images/watch_hero_natural_surface_1794924992907.jpg',
-      '/images/watch_login_showcase_1794924992221.jpg',
-      '/images/product_chronograph_watch_1794326161832.jpg',
+      '/images/product_burgundy_watch.webp',
+      '/images/hero_burgundy_horology.webp',
+      '/images/watch_macro_dial_crown_1794924992900.webp',
+      '/images/watch_hero_natural_surface_1794924992907.webp',
+      '/images/watch_login_showcase_1794924992221.webp',
+      '/images/product_chronograph_watch_1794326161832.webp',
     ],
     timepieces: [
-      '/images/product_burgundy_watch.jpg',
-      '/images/hero_burgundy_horology.jpg',
-      '/images/watch_macro_dial_crown_1794924992900.jpg',
-      '/images/watch_hero_natural_surface_1794924992907.jpg',
-      '/images/watch_login_showcase_1794924992221.jpg',
-      '/images/product_chronograph_watch_1794326161832.jpg',
+      '/images/product_burgundy_watch.webp',
+      '/images/hero_burgundy_horology.webp',
+      '/images/watch_macro_dial_crown_1794924992900.webp',
+      '/images/watch_hero_natural_surface_1794924992907.webp',
+      '/images/watch_login_showcase_1794924992221.webp',
+      '/images/product_chronograph_watch_1794326161832.webp',
     ],
     apparel: [
-      '/images/product_burgundy_apparel.jpg',
-      '/images/product_designer_coat_1794326163228.jpg',
-      '/images/product_burgundy_apparel.jpg',
-      '/images/product_designer_coat_1794326163228.jpg',
-      '/images/product_burgundy_apparel.jpg',
-      '/images/product_designer_coat_1794326163228.jpg',
+      '/images/product_burgundy_apparel.webp',
+      '/images/product_designer_coat_1794326163228.webp',
+      '/images/product_burgundy_apparel.webp',
+      '/images/product_designer_coat_1794326163228.webp',
+      '/images/product_burgundy_apparel.webp',
+      '/images/product_designer_coat_1794326163228.webp',
     ],
     accessories: [
-      '/images/product_burgundy_leather.jpg',
-      '/images/product_leather_bag_1794326164222.jpg',
-      '/images/artisan_linen_tote_1794924086597.jpg',
-      '/images/product_burgundy_leather.jpg',
-      '/images/product_leather_bag_1794326164222.jpg',
-      '/images/artisan_linen_tote_1794924086597.jpg',
+      '/images/product_burgundy_leather.webp',
+      '/images/product_leather_bag_1794326164222.webp',
+      '/images/artisan_linen_tote_1794924086597.webp',
+      '/images/product_burgundy_leather.webp',
+      '/images/product_leather_bag_1794326164222.webp',
+      '/images/artisan_linen_tote_1794924086597.webp',
     ],
     electronics: [
-      '/images/product_studio_headphones_1794326162702.jpg',
+      '/images/product_studio_headphones_1794326162702.webp',
     ],
     default: [
-      '/images/artisan_ceramic_vase_1794924085171.jpg',
-      '/images/artisan_stoneware_bowl_1794924085079.jpg',
-      '/images/artisan_pottery_plates_1794924088083.jpg',
-      '/images/artisan_linen_tote_1794924086597.jpg',
-      '/images/artisan_ceramic_vase_1794924085171.jpg',
-      '/images/artisan_stoneware_bowl_1794924085079.jpg',
+      '/images/artisan_ceramic_vase_1794924085171.webp',
+      '/images/artisan_stoneware_bowl_1794924085079.webp',
+      '/images/artisan_pottery_plates_1794924088083.webp',
+      '/images/artisan_linen_tote_1794924086597.webp',
+      '/images/artisan_ceramic_vase_1794924085171.webp',
+      '/images/artisan_stoneware_bowl_1794924085079.webp',
     ],
   };
 

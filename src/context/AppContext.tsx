@@ -366,10 +366,13 @@ const safeParseStorage = <T,>(key: string, fallback: T): T => {
   try {
     const saved = localStorage.getItem(key);
     if (!saved) return fallback;
-    // Automatically migrate any legacy /src/assets/images/ URLs stored in previous sessions
-    const migrated = saved.includes('/src/assets/images/')
+    // Automatically migrate any legacy /src/assets/images/ or /images/*.jpg URLs stored in previous sessions
+    let migrated = saved.includes('/src/assets/images/')
       ? saved.replaceAll('/src/assets/images/', '/images/')
       : saved;
+    if (migrated.includes('/images/') && migrated.includes('.jpg')) {
+      migrated = migrated.replace(/(\/images\/[A-Za-z0-9_.-]+)\.jpg/g, '$1.webp');
+    }
     return JSON.parse(migrated) as T;
   } catch {
     return fallback;
@@ -566,7 +569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const avatarUrl =
         user.user_metadata?.avatar_url ||
         user.user_metadata?.picture ||
-        '/images/seller_avatar_portrait_1794326164878.jpg';
+        '/images/seller_avatar_portrait_1794326164878.webp';
 
       const storeName = fullName.toLowerCase().includes('atelier') ? fullName : `${fullName} Atelier`;
       const fallbackProfile: SellerProfile = normalizeSeller({
@@ -1355,7 +1358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       fullName: cleanAtelier,
       businessAddress: '',
       taxId: '',
-      avatarUrl: '/images/seller_avatar_portrait_1794326164878.jpg',
+      avatarUrl: '/images/seller_avatar_portrait_1794326164878.webp',
       accountStatus: 'pending',
       verificationStatus: 'NOT_SUBMITTED',
       kycStatus: 'NOT_SUBMITTED',
@@ -1563,7 +1566,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           gstin: cleanGstin,
           aadhaarMasked: cleanAadhaar ? `•••• •••• ${cleanAadhaar.slice(-4)}` : s.aadhaarMasked || '•••• •••• Verified',
           selfieCaptured: true,
-          selfieDataUrl: payload.selfieDataUrl || s.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.jpg',
+          selfieDataUrl: payload.selfieDataUrl || s.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.webp',
           aadhaarFrontFileName: payload.aadhaarFrontFileName || s.aadhaarFrontFileName,
           aadhaarBackFileName: payload.aadhaarBackFileName || s.aadhaarBackFileName,
           bankInstitution: payload.bankName.trim() || s.bankInstitution || 'HDFC Bank Ltd',
@@ -1594,7 +1597,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           panNumber: cleanPan,
           isBusinessEntity: payload.isBusinessEntity,
           gstin: cleanGstin,
-          avatarUrl: payload.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.jpg',
+          avatarUrl: payload.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.webp',
           accountStatus: 'under_review' as const,
           account_status: 'under_review',
           verificationStatus: 'UNDER_REVIEW' as const,
@@ -1612,7 +1615,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ifscCode: cleanIfsc,
           aadhaarMasked: cleanAadhaar ? `•••• •••• ${cleanAadhaar.slice(-4)}` : '•••• •••• Verified',
           selfieCaptured: true,
-          selfieDataUrl: payload.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.jpg',
+          selfieDataUrl: payload.selfieDataUrl || '/images/seller_avatar_portrait_1794326164878.webp',
           aadhaarFrontFileName: payload.aadhaarFrontFileName || 'eaadhaar_official.pdf',
           aadhaarBackFileName: payload.aadhaarBackFileName || 'aadhaar_card_back.pdf',
           verificationLevel: 'Pending Compliance Review',
@@ -1851,7 +1854,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       fullName: data.fullName.trim(),
       businessAddress: data.businessAddress.trim(),
       taxId: data.taxId.trim(),
-      avatarUrl: '/images/seller_avatar_portrait_1794326164878.jpg',
+      avatarUrl: '/images/seller_avatar_portrait_1794326164878.webp',
       accountStatus: 'pending',
       verificationStatus: 'UNSUBMITTED',
       kycStatus: 'UNSUBMITTED',
@@ -2629,21 +2632,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         name: 'Luxury Mechanical Watch',
         sku: 'SKU-9426009',
         price: 42500,
-        image: '/images/product_burgundy_watch.jpg',
+        image: '/images/product_burgundy_watch.webp',
         customer: 'Vikram Singhania',
       },
       {
         name: 'Tailored Cashmere Overcoat',
         sku: 'SKU-9325005',
         price: 28500,
-        image: '/images/product_burgundy_apparel.jpg',
+        image: '/images/product_burgundy_apparel.webp',
         customer: 'Meera Deshmukh',
       },
       {
         name: 'Heritage Leather Satchel',
         sku: 'SKU-9426003',
         price: 34200,
-        image: '/images/product_burgundy_leather.jpg',
+        image: '/images/product_burgundy_leather.webp',
         customer: 'Kabir Malhotra',
       },
     ];

@@ -364,11 +364,11 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = () => {
         {/* Right Side: High-res Watchmaker Desk Hero Banner Image */}
         <div className="lg:col-span-5 h-48 sm:h-56 lg:h-full relative overflow-hidden bg-[#2C0A14]">
           <img
-            src="/images/hero_burgundy_horology.jpg"
+            src="/images/hero_burgundy_horology.webp"
             alt="Artisanal Timepiece Atelier"
             className="w-full h-full object-cover object-center"
             onError={(e) => {
-              e.currentTarget.src = '/images/watch_hero_natural_surface_1794924992907.jpg';
+              e.currentTarget.src = '/images/watch_hero_natural_surface_1794924992907.webp';
             }}
           />
         </div>

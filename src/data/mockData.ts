@@ -10,7 +10,7 @@ export const INITIAL_SELLERS: SellerProfile[] = [
     fullName: 'Evelyn Claire Dubois',
     businessAddress: '450 Rue Saint-Honoré, Suite 4B, Paris / New York',
     taxId: 'FR-948201948',
-    avatarUrl: '/images/seller_avatar_portrait_1794326164878.jpg',
+    avatarUrl: '/images/seller_avatar_portrait_1794326164878.webp',
     accountStatus: 'approved',
     verificationStatus: 'APPROVED',
     kycStatus: 'APPROVED',
@@ -43,7 +43,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Rose-gold mechanical dress chronograph featuring deep burgundy sunburst dial, hand-stitched alligator strap, and exhibition sapphire caseback.',
     status: 'active',
     verificationStatus: 'approved',
-    images: ['/images/product_burgundy_watch.jpg'],
+    images: ['/images/product_burgundy_watch.webp'],
     specs: {
       brand: 'Atelier Dubois Horlogerie',
       model: 'Chronomètre Bordeaux 40mm',
@@ -58,12 +58,12 @@ export const INITIAL_PRODUCTS: Product[] = [
     reviewerNotes: 'Physical TMQC inspection passed. Timegrapher variance +0.8s/day. Complete dossier and presentation box verified.',
     sellerId: 'seller-01',
     anglePhotos: {
-      dial: '/images/product_burgundy_watch.jpg',
-      case: '/images/hero_burgundy_horology.jpg',
-      crown: '/images/product_burgundy_watch.jpg',
-      back: '/images/hero_burgundy_horology.jpg',
-      clasp: '/images/product_burgundy_watch.jpg',
-      serial: '/images/hero_burgundy_horology.jpg'
+      dial: '/images/product_burgundy_watch.webp',
+      case: '/images/hero_burgundy_horology.webp',
+      crown: '/images/product_burgundy_watch.webp',
+      back: '/images/hero_burgundy_horology.webp',
+      clasp: '/images/product_burgundy_watch.webp',
+      serial: '/images/hero_burgundy_horology.webp'
     },
     packingVideo: {
       fileName: 'TM-QC-SEAL-9426009.mp4',
@@ -82,7 +82,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Double-faced pure Italian cashmere single-breasted overcoat in signature deep oxblood burgundy with horn buttons and silk cupro lining.',
     status: 'active',
     verificationStatus: 'approved',
-    images: ['/images/product_burgundy_apparel.jpg'],
+    images: ['/images/product_burgundy_apparel.webp'],
     specs: {
       brand: 'Atelier Dubois Tailoring',
       model: 'Sartorial Bordeaux 2026',
@@ -107,7 +107,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Handcrafted full-grain pebbled calfskin briefcase satchel in deep burgundy with solid brushed brass clasp and hand-burnished edges.',
     status: 'active',
     verificationStatus: 'approved',
-    images: ['/images/product_burgundy_leather.jpg'],
+    images: ['/images/product_burgundy_leather.webp'],
     specs: {
       brand: 'Atelier Dubois Maroquinerie',
       model: 'Diplomate Satchel 40cm',
@@ -131,7 +131,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Next-generation wireless noise-canceling studio headphones with dual processors, carbon fiber composite drivers, and 40h battery.',
     status: 'active',
     verificationStatus: 'approved',
-    images: ['/images/product_studio_headphones_1794326162702.jpg'],
+    images: ['/images/product_studio_headphones_1794326162702.webp'],
     specs: {
       brand: 'Sony',
       model: 'WH-1000XM6 Pro',
@@ -156,7 +156,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Professional grade diver with unidirectional ceramic bezel, helium release valve, and Super-LumiNova BGW9 indices.',
     status: 'active',
     verificationStatus: 'approved',
-    images: ['/images/product_chronograph_watch_1794326161832.jpg'],
+    images: ['/images/product_chronograph_watch_1794326161832.webp'],
     specs: {
       brand: 'Seabound',
       model: 'Submersible 300',
@@ -181,7 +181,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Compact scratch-resistant cross-grain Saffiano leather wallet with eight card slots and RFID shielding lining.',
     status: 'archived',
     verificationStatus: 'approved',
-    images: ['/images/product_leather_bag_1794326164222.jpg'],
+    images: ['/images/product_leather_bag_1794326164222.webp'],
     specs: {
       brand: 'Aurora Firenze',
       material: 'Saffiano Calf Leather',
@@ -203,7 +203,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: 'Hand-skeletonized rose-gold dress watch submitted for vault authentication and physical caliber inspection.',
     status: 'draft',
     verificationStatus: 'rejected',
-    images: ['/images/watch_vintage_green_silk_1794332442691.jpg'],
+    images: ['/images/watch_vintage_green_silk_1794332442691.webp'],
     specs: {
       brand: 'Chronometre Royale',
       model: 'Atelier Skeleton 40',
@@ -255,12 +255,12 @@ export const INITIAL_PRODUCTS: Product[] = [
       ]
     },
     anglePhotos: {
-      dial: '/images/watch_vintage_green_silk_1794332442691.jpg',
-      case: '/images/product_chronograph_watch_1794326161832.jpg',
-      crown: '/images/watch_vintage_green_silk_1794332442691.jpg',
-      back: '/images/product_chronograph_watch_1794326161832.jpg',
-      clasp: '/images/watch_vintage_green_silk_1794332442691.jpg',
-      serial: '/images/product_chronograph_watch_1794326161832.jpg'
+      dial: '/images/watch_vintage_green_silk_1794332442691.webp',
+      case: '/images/product_chronograph_watch_1794326161832.webp',
+      crown: '/images/watch_vintage_green_silk_1794332442691.webp',
+      back: '/images/product_chronograph_watch_1794326161832.webp',
+      clasp: '/images/watch_vintage_green_silk_1794332442691.webp',
+      serial: '/images/product_chronograph_watch_1794326161832.webp'
     },
     sellerId: 'seller-01'
   },
@@ -275,7 +275,7 @@ export const INITIAL_PRODUCTS: Product[] = [
     description: '18k rose gold perpetual calendar moonphase timepiece with guilloché ivory dial, sapphire exhibition caseback, and full manufacturer archive extract.',
     status: 'draft',
     verificationStatus: 'submitted',
-    images: ['/images/product_burgundy_watch.jpg'],
+    images: ['/images/product_burgundy_watch.webp'],
     specs: {
       brand: 'Geneve Horlogerie',
       model: 'Perpetual Moonphase 39',
@@ -289,12 +289,12 @@ export const INITIAL_PRODUCTS: Product[] = [
     updatedAt: '2026-11-18T09:15:00Z',
     reviewerNotes: 'Stage 01 / 04: Digital QC dossier submitted. Awaiting AI optical check.',
     anglePhotos: {
-      dial: '/images/product_burgundy_watch.jpg',
-      case: '/images/hero_burgundy_horology.jpg',
-      crown: '/images/watch_macro_dial_crown_1794924992900.jpg',
-      back: '/images/hero_burgundy_horology.jpg',
-      clasp: '/images/product_burgundy_watch.jpg',
-      serial: '/images/watch_macro_dial_crown_1794924992900.jpg'
+      dial: '/images/product_burgundy_watch.webp',
+      case: '/images/hero_burgundy_horology.webp',
+      crown: '/images/watch_macro_dial_crown_1794924992900.webp',
+      back: '/images/hero_burgundy_horology.webp',
+      clasp: '/images/product_burgundy_watch.webp',
+      serial: '/images/watch_macro_dial_crown_1794924992900.webp'
     },
     packingVideo: {
       fileName: 'TM-QC-SEAL-512.mp4',
@@ -321,7 +321,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'SKU-9426009',
         price: 42500,
         quantity: 1,
-        image: '/images/product_burgundy_watch.jpg'
+        image: '/images/product_burgundy_watch.webp'
       }
     ],
     subtotal: 42500,
@@ -347,7 +347,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'SKU-9426009',
         price: 42500,
         quantity: 1,
-        image: '/images/product_burgundy_watch.jpg'
+        image: '/images/product_burgundy_watch.webp'
       }
     ],
     subtotal: 42500,
@@ -373,7 +373,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'SKU-9426003',
         price: 42500,
         quantity: 1,
-        image: '/images/product_burgundy_leather.jpg'
+        image: '/images/product_burgundy_leather.webp'
       }
     ],
     subtotal: 42500,
@@ -397,7 +397,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'WTC-CHRONO-901',
         price: 3450,
         quantity: 1,
-        image: '/images/product_chronograph_watch_1794326161832.jpg'
+        image: '/images/product_chronograph_watch_1794326161832.webp'
       }
     ],
     subtotal: 3450,
@@ -422,7 +422,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'APP-COAT-112',
         price: 1850,
         quantity: 1,
-        image: '/images/product_designer_coat_1794326163228.jpg'
+        image: '/images/product_designer_coat_1794326163228.webp'
       }
     ],
     subtotal: 1850,
@@ -439,7 +439,7 @@ export const INITIAL_ORDERS: Order[] = [
       timestamp: '2026-11-08T14:30:00Z',
       packageWeightKg: 2.35,
       notes: 'Packaged in waterproof climate seal, magnetic atelier box, and double-corrugated tamper-evident security carton.',
-      photos: ['/images/product_designer_coat_1794326163228.jpg'],
+      photos: ['/images/product_designer_coat_1794326163228.webp'],
       hasVideoProof: true
     },
     sellerId: 'seller-01'
@@ -459,7 +459,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'ELC-AUDIO-440',
         price: 680,
         quantity: 2,
-        image: '/images/product_studio_headphones_1794326162702.jpg'
+        image: '/images/product_studio_headphones_1794326162702.webp'
       }
     ],
     subtotal: 1360,
@@ -473,7 +473,7 @@ export const INITIAL_ORDERS: Order[] = [
       timestamp: '2026-11-05T08:15:00Z',
       packageWeightKg: 3.10,
       notes: 'Serial #PH-99201 and #PH-99202 scanned and filmed during packaging box insertion.',
-      photos: ['/images/product_studio_headphones_1794326162702.jpg'],
+      photos: ['/images/product_studio_headphones_1794326162702.webp'],
       hasVideoProof: true
     },
     sellerId: 'seller-01'
@@ -493,7 +493,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'ACC-BAG-770',
         price: 920,
         quantity: 1,
-        image: '/images/product_leather_bag_1794326164222.jpg'
+        image: '/images/product_leather_bag_1794326164222.webp'
       }
     ],
     subtotal: 920,
@@ -507,7 +507,7 @@ export const INITIAL_ORDERS: Order[] = [
       timestamp: '2026-11-01T09:12:00Z',
       packageWeightKg: 2.80,
       notes: 'High-res closeups of leather surface before wrapping. Tamper seal #TS-88410 applied.',
-      photos: ['/images/product_leather_bag_1794326164222.jpg'],
+      photos: ['/images/product_leather_bag_1794326164222.webp'],
       hasVideoProof: true
     },
     sellerId: 'seller-01'
@@ -527,7 +527,7 @@ export const INITIAL_ORDERS: Order[] = [
         sku: 'WTC-CHRONO-901',
         price: 3450,
         quantity: 1,
-        image: '/images/product_chronograph_watch_1794326161832.jpg'
+        image: '/images/product_chronograph_watch_1794326161832.webp'
       }
     ],
     subtotal: 3450,
