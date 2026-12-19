@@ -61,6 +61,11 @@ const getOrderStatusBadge = (status: Order['status']) => {
         label: 'Authenticated & Delivered',
         classes: 'bg-[#A9B89C]/45 text-[#384D35] border border-[#96A685]'
       };
+    case 'RETURN_REQUESTED':
+      return {
+        label: 'Return Requested — Awaiting Pickup',
+        classes: 'bg-amber-500/20 text-amber-900 border border-amber-600/40 font-semibold'
+      };
     case 'RETURN_IN_TRANSIT':
       return {
         label: 'Return In Transit — Awaiting Seller Check',
@@ -187,7 +192,13 @@ export const OrdersView: React.FC = () => {
         : statusFilter === 'disputed'
         ? (statusUpper === 'DISPUTED' || statusUpper === 'RETURN_DISPUTED')
         : statusFilter === 'returns' || statusFilter === 'returned'
-        ? (statusUpper === 'RETURN_IN_TRANSIT' || statusUpper === 'RETURNED_RESTOCKED' || statusUpper === 'RETURN_DISPUTED' || statusUpper === 'RETURNED')
+        ? (
+            statusUpper === 'RETURN_IN_TRANSIT' ||
+            statusUpper === 'RETURN_REQUESTED' ||
+            statusUpper === 'RETURNED_RESTOCKED' ||
+            statusUpper === 'RETURN_DISPUTED' ||
+            statusUpper === 'RETURNED'
+          )
         : true;
 
     return matchesSearch && matchesStatus;
@@ -483,7 +494,13 @@ export const OrdersView: React.FC = () => {
           >
             Returns &amp; Restock ({localOrders.filter((o) => {
               const s = String(o.status).toUpperCase();
-              return s === 'RETURN_IN_TRANSIT' || s === 'RETURNED_RESTOCKED' || s === 'RETURN_DISPUTED' || s === 'RETURNED';
+              return (
+                s === 'RETURN_IN_TRANSIT' ||
+                s === 'RETURN_REQUESTED' ||
+                s === 'RETURNED_RESTOCKED' ||
+                s === 'RETURN_DISPUTED' ||
+                s === 'RETURNED'
+              );
             }).length})
           </button>
           <button
@@ -534,7 +551,13 @@ export const OrdersView: React.FC = () => {
               order.status === 'delivered';
             const isReturnInTransit =
               statusUpper === 'RETURN_IN_TRANSIT' ||
+              statusUpper === 'RETURN_REQUESTED' ||
               order.status === 'RETURN_IN_TRANSIT';
+            const isAnyReturnStage =
+              isReturnInTransit ||
+              statusUpper === 'RETURNED' ||
+              statusUpper === 'RETURNED_RESTOCKED' ||
+              statusUpper === 'RETURN_DISPUTED';
 
             return (
               <motion.div
@@ -903,13 +926,14 @@ export const OrdersView: React.FC = () => {
                       </button>
                     )}
 
-                    {/* Simulate Buyer Return button on delivered orders (hidden once in return transit) */}
-                    {isDeliveredOrder && !isReturnInTransit && (
+                    {/* Simulate Buyer Return button on delivered orders (hidden/disabled once in return flow) */}
+                    {isDeliveredOrder && !isAnyReturnStage && (
                       <button
                         type="button"
-                        disabled={processingOrderId === order.id}
+                        disabled={processingOrderId === order.id || isAnyReturnStage}
                         onClick={async (e) => {
                           e.stopPropagation();
+                          if (isAnyReturnStage) return;
                           setProcessingOrderId(order.id);
                           setActionError(null);
                           try {

@@ -121,16 +121,31 @@ export function normalizeProduct(raw: any): Product {
 export function normalizeOrder(raw: any): Order {
   if (!raw) return {} as Order;
 
-  const id = raw.id || raw.orderNumber || `ord-${Date.now()}`;
-  const orderNumber = raw.orderNumber || raw.order_number || id;
+  const id = String(raw.id || raw.orderNumber || raw.order_number || `ord-${Date.now()}`);
+  const orderNumber = String(raw.orderNumber || raw.order_number || id);
   const productId = raw.product_id || raw.productId || raw.items?.[0]?.productId || 'prod-001';
   const sku = raw.sku || raw.items?.[0]?.sku || 'SKU-9426009';
   const productTitle = raw.product_title || raw.productTitle || raw.productName || raw.title || raw.items?.[0]?.productName || 'Luxury Mechanical Piece';
   const sellerId = raw.seller_id || raw.sellerId || '';
   const buyerName = raw.buyer_name || raw.buyerName || raw.customerName || raw.customer_name || 'Verified Collector';
   const buyerEmail = raw.buyer_email || raw.buyerEmail || raw.customerEmail || raw.customer_email || 'client@truemotion-qc.internal';
-  const amount = typeof raw.amount === 'number' ? raw.amount : (parseFloat(raw.amount) || parseFloat(raw.price) || 0);
+  const amount = typeof raw.amount === 'number' && !Number.isNaN(raw.amount)
+    ? raw.amount
+    : (parseFloat(raw.amount) || parseFloat(raw.price) || parseFloat(raw.totalAmount) || 0);
   const quantity = Math.max(1, typeof raw.quantity === 'number' ? raw.quantity : (parseInt(raw.quantity, 10) || 1));
+  const shippingFee = typeof raw.shippingFee === 'number' && !Number.isNaN(raw.shippingFee)
+    ? raw.shippingFee
+    : (typeof raw.shipping_fee === 'number' && !Number.isNaN(raw.shipping_fee)
+      ? raw.shipping_fee
+      : (parseFloat(raw.shippingFee ?? raw.shipping_fee) || 0));
+  const subtotal = typeof raw.subtotal === 'number' && !Number.isNaN(raw.subtotal)
+    ? raw.subtotal
+    : (parseFloat(raw.subtotal) || amount);
+  const totalAmount = typeof raw.totalAmount === 'number' && !Number.isNaN(raw.totalAmount)
+    ? raw.totalAmount
+    : (typeof raw.total_amount === 'number' && !Number.isNaN(raw.total_amount)
+      ? raw.total_amount
+      : (parseFloat(raw.totalAmount ?? raw.total_amount) || (subtotal + shippingFee)));
 
   // Standardize order status
   let status = String(raw.status || 'READY_TO_SHIP').toUpperCase();
@@ -140,12 +155,13 @@ export function normalizeOrder(raw: any): Order {
     status = 'IN_DIRECT_TRANSIT';
   } else if (status === 'COMPLETED' || status === 'SETTLED') {
     status = 'DELIVERED';
-  } else if (status === 'RETURNED' || status === 'RESTOCKED') {
+  } else if (status === 'RESTOCKED') {
     status = 'RETURNED_RESTOCKED';
   } else if (status === 'DISPUTED') {
     status = 'RETURN_DISPUTED';
   }
 
+  const escrowStatus = (raw.escrowStatus || raw.escrow_status || 'held') as Order['escrowStatus'];
   const packingVideoUrl = raw.packing_video_url || raw.packingVideoUrl || null;
   const returnReason = raw.return_reason || raw.returnReason || null;
   const returnUnboxingVideoUrl = raw.return_unboxing_video_url || raw.returnUnboxingVideoUrl || null;
@@ -168,6 +184,7 @@ export function normalizeOrder(raw: any): Order {
     ...raw,
     id,
     orderNumber,
+    orderDate: raw.orderDate || raw.order_date || createdAt,
     product_id: productId,
     productId,
     sku,
@@ -182,6 +199,10 @@ export function normalizeOrder(raw: any): Order {
     customerEmail: buyerEmail,
     amount,
     price: amount,
+    subtotal,
+    shippingFee,
+    totalAmount,
+    escrowStatus,
     quantity,
     status: status as any,
     packing_video_url: packingVideoUrl,

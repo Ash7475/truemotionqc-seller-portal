@@ -75,6 +75,13 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
   if (!order) return null;
   const activeOrder = normalizeOrder(currentOrder || order);
+  const normalizedStage = String(activeOrder.status || '').toUpperCase();
+  const isAlreadyReturnTriggered =
+    normalizedStage === 'RETURN_IN_TRANSIT' ||
+    normalizedStage === 'RETURN_REQUESTED' ||
+    normalizedStage === 'RETURNED' ||
+    normalizedStage === 'RETURNED_RESTOCKED' ||
+    normalizedStage === 'RETURN_DISPUTED';
 
   const handleAdvanceStage = async () => {
     if (!activeOrder) return;
@@ -138,6 +145,13 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
   const handleTriggerReturn = async () => {
     if (!activeOrder) return;
+    if (isAlreadyReturnTriggered) {
+      setPipelineFeedback({
+        type: 'error',
+        message: 'Return has already been triggered for this order.'
+      });
+      return;
+    }
     setPipelineLoading(true);
     setPipelineFeedback(null);
     try {
@@ -154,12 +168,15 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
       };
       const res = await simulateReturn(activeOrder.id, payload);
       if (res.success && res.order) {
-        setCurrentOrder(res.order);
+        const merged = normalizeOrder({ ...activeOrder, ...res.order });
+        setCurrentOrder(merged);
         setPipelineFeedback({
           type: 'success',
-          message: `Order #${res.order.orderNumber || activeOrder.id} moved into Returns & Restock (RETURN_IN_TRANSIT).`
+          message: `Order #${merged.orderNumber || activeOrder.id} moved into Returns & Restock (${merged.status}).`
         });
-        if (refreshOrders) await refreshOrders();
+        if (refreshOrders) {
+          try { await refreshOrders(); } catch { }
+        }
       } else {
         setPipelineFeedback({
           type: 'error',
@@ -176,7 +193,8 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
     }
   };
 
-  const activeItem = activeOrder.items[activeItemIndex] || activeOrder.items[0];
+  const activeItemsList = Array.isArray(activeOrder.items) ? activeOrder.items : [];
+  const activeItem = activeItemsList[activeItemIndex] || activeItemsList[0];
   const matchedProduct = products.find(
     (p) =>
       (activeItem && (p.id === activeItem.productId || p.sku === activeItem.sku || p.name === activeItem.productName))
@@ -184,7 +202,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
   const fallbackImage =
     activeItem?.image ||
-    matchedProduct?.images[0] ||
+    matchedProduct?.images?.[0] ||
     getCategoryFallbackImage(matchedProduct?.category);
 
   const categoryAngles = getCategoryQcAngles(matchedProduct?.category);
@@ -199,12 +217,18 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
   const currentAngle = angleOptions[activeAngleIndex] || angleOptions[0];
 
-  const grossOrderValue = activeOrder.subtotal || activeItem?.price * (activeItem?.quantity || 1) || activeOrder.totalAmount;
+  const grossOrderValue =
+    Number(activeOrder.subtotal) ||
+    Number((activeItem?.price || 0) * (activeItem?.quantity || 1)) ||
+    Number(activeOrder.totalAmount) ||
+    Number(activeOrder.amount) ||
+    0;
   const escrowFee = grossOrderValue * 0.05;
   const netSellerSettlement = grossOrderValue - escrowFee;
+  const safeShippingFee = Number(activeOrder.shippingFee ?? 0) || 0;
 
   const getStatusLabel = (status: Order['status']) => {
-    const norm = String(status).toUpperCase();
+    const norm = String(status || 'READY_TO_SHIP').toUpperCase();
     switch (norm) {
       case 'DELIVERED':
         return {
@@ -227,6 +251,11 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
         return {
           text: 'READY FOR PICKUP',
           classes: 'bg-emerald-900/15 text-emerald-800 border-emerald-300'
+        };
+      case 'RETURN_REQUESTED':
+        return {
+          text: 'RETURN REQUESTED',
+          classes: 'bg-amber-100 text-amber-900 border-amber-300'
         };
       case 'RETURN_IN_TRANSIT':
         return {
@@ -255,7 +284,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
         };
       default:
         return {
-          text: String(status).toUpperCase(),
+          text: norm,
           classes: 'bg-[#EFE5D3] text-[#352013] border-[#D3C8B7]'
         };
     }
@@ -408,17 +437,23 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
 
                   <button
                     type="button"
-                    disabled={pipelineLoading}
+                    disabled={pipelineLoading || isAlreadyReturnTriggered}
                     onClick={handleTriggerReturn}
-                    className="px-3.5 py-2 rounded-full bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                    title="Move order into Returns & Restock (RETURN_IN_TRANSIT) for inspection"
+                    className="px-3.5 py-2 rounded-full bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-950 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
+                    title={
+                      isAlreadyReturnTriggered
+                        ? 'Buyer return has already been triggered for this order'
+                        : 'Move order into Returns & Restock (RETURN_IN_TRANSIT) for inspection'
+                    }
                   >
                     {pipelineLoading ? (
                       <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-700" />
                     ) : (
                       <RotateCcw className="w-3.5 h-3.5 text-amber-700" />
                     )}
-                    <span>Trigger Buyer Return</span>
+                    <span>
+                      {isAlreadyReturnTriggered ? 'Return Already Triggered' : 'Trigger Buyer Return'}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -451,12 +486,27 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
               )}
             </div>
 
-            {activeOrder.items.length > 1 && (
+            {isAlreadyReturnTriggered && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <RotateCcw className="w-4 h-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>Return Workflow Active ({normalizedStage}):</strong>{' '}
+                    {activeOrder.returnReason || 'Buyer initiated return request — awaiting inspection & restock decision.'}
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono font-semibold text-amber-800 shrink-0">
+                  Escrow Protected
+                </span>
+              </div>
+            )}
+
+            {activeItemsList.length > 1 && (
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] font-mono uppercase tracking-wider text-[#6B5344]">
-                  Order Items ({activeOrder.items.length}):
+                  Order Items ({activeItemsList.length}):
                 </span>
-                {activeOrder.items.map((item, idx) => (
+                {activeItemsList.map((item, idx) => (
                   <button
                     key={`${item.productId}-${idx}`}
                     type="button"
@@ -690,14 +740,14 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                           ? `Archived ${new Date(activeOrder.packingVerifiedAt).toLocaleDateString()}`
                           : matchedProduct?.packingVideo?.uploadedAt
                           ? `Recorded ${new Date(matchedProduct.packingVideo.uploadedAt).toLocaleDateString()}`
-                          : new Date(activeOrder.orderDate).toLocaleDateString()}
+                          : new Date(activeOrder.orderDate || Date.now()).toLocaleDateString()}
                       </span>
                     </div>
                   </div>
                 ) : activeOrder.packingEvidence ? (
                   <div className="mt-3 p-3.5 rounded-xl bg-[#A9B89C]/25 border border-[#96A685] flex flex-col sm:flex-row items-start sm:items-center gap-3.5">
                     <img
-                      src={activeOrder.packingEvidence.photos[0] || fallbackImage}
+                      src={activeOrder.packingEvidence.photos?.[0] || fallbackImage}
                       alt="Recorded packing seal snapshot"
                       onError={handleImageError}
                       referrerPolicy="no-referrer"
@@ -770,7 +820,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                           Buyer Identity (Blind Escrow)
                         </span>
                         <div className="font-semibold text-[#352013]">
-                          Confidential Buyer · Lot Escrow #{activeOrder.orderNumber.slice(-4)}
+                          Confidential Buyer · Lot Escrow #{String(activeOrder.orderNumber || activeOrder.id || '0000').slice(-4)}
                         </div>
                         <div className="text-[11px] text-[#6B5344] flex items-center gap-1 mt-0.5">
                           <Mail className="w-3 h-3 text-[#8C7362]" />
@@ -829,7 +879,7 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                   <span>Escrow &amp; Financial Breakdown</span>
                 </span>
                 <span className="text-[11px] font-mono text-[#7A6252] tabular-nums">
-                  Insured Courier Fee: ₹{activeOrder.shippingFee.toFixed(2)}
+                  Insured Courier Fee: ₹{safeShippingFee.toFixed(2)}
                 </span>
               </div>
 

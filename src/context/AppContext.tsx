@@ -2395,6 +2395,75 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     returnReason?: string
   ): Promise<{ success: boolean; order?: Order; error?: string }> => {
     try {
+      const reasonText =
+        typeof orderData === 'string'
+          ? orderData
+          : returnReason ||
+            (orderData && typeof orderData === 'object' ? orderData.returnReason : undefined) ||
+            'Buyer requested return — size/fit check';
+      const nowIso = new Date().toISOString();
+      const existingOrder =
+        orders.find(o => o.id === orderId || o.orderNumber === orderId) ||
+        DEMO_ORDERS.find(o => o.id === orderId || o.orderNumber === orderId);
+
+      const isAlreadyReturnFlow = (st?: string) =>
+        ['RETURN_IN_TRANSIT', 'RETURN_REQUESTED', 'RETURNED', 'RETURNED_RESTOCKED', 'RETURN_DISPUTED'].includes(
+          String(st || '').toUpperCase()
+        );
+
+      if (existingOrder && isAlreadyReturnFlow(existingOrder.status)) {
+        const normalizedExisting = normalizeOrder(existingOrder);
+        return { success: true, order: normalizedExisting };
+      }
+
+      const isDemoOrder =
+        currentSellerId === DEMO_SELLER_ID ||
+        String(orderId).startsWith('demo-');
+
+      // Handle Demo Orders cleanly in local state (avoid Supabase UUID mismatch / offline API crash)
+      if (isDemoOrder) {
+        const baseOrder = existingOrder || (typeof orderData === 'object' && orderData ? orderData : { id: orderId });
+        const updatedDemoOrder = normalizeOrder({
+          ...baseOrder,
+          id: existingOrder?.id || orderId,
+          status: 'RETURN_IN_TRANSIT',
+          escrowStatus: 'held',
+          returnReason: reasonText,
+          return_reason: reasonText,
+          updatedAt: nowIso,
+          updated_at: nowIso
+        });
+
+        setOrders(prev => {
+          const exists = prev.some(o => o.id === orderId || o.orderNumber === orderId);
+          if (exists) {
+            return prev.map(o => (o.id === orderId || o.orderNumber === orderId) ? { ...o, ...updatedDemoOrder } : o);
+          }
+          return [updatedDemoOrder, ...prev];
+        });
+
+        logActivity(
+          currentSellerId || DEMO_SELLER_ID,
+          'Buyer Return Simulated',
+          `Order #${updatedDemoOrder.orderNumber || orderId} moved to RETURN_IN_TRANSIT: "${reasonText}"`,
+          updatedDemoOrder.orderNumber || orderId
+        );
+        setNotifications(prev => [
+          {
+            id: `notif-ret-${Date.now()}`,
+            title: 'Return In Transit',
+            message: `Buyer initiated return for Order #${updatedDemoOrder.orderNumber || orderId}. Inspection verification required upon arrival.`,
+            category: 'orders',
+            timestamp: nowIso,
+            read: false,
+            sellerId: currentSellerId || DEMO_SELLER_ID
+          },
+          ...prev
+        ]);
+        showToast(`Return triggered for #${updatedDemoOrder.orderNumber || orderId} (RETURN_IN_TRANSIT).`);
+        return { success: true, order: updatedDemoOrder };
+      }
+
       let payload: any = {};
       if (typeof orderData === 'string') {
         payload.id = orderId;
@@ -2409,53 +2478,95 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           buyerName: orderData.buyerName || orderData.customerName || 'Verified Collector',
           amount: orderData.amount || orderData.price || orderData.totalAmount || 42500,
           quantity: orderData.quantity || item?.quantity || 1,
-          returnReason: returnReason || orderData.returnReason || 'Buyer requested return — size/fit check'
+          returnReason: reasonText
         };
       } else {
         payload = {
           id: orderId,
-          returnReason: returnReason || 'Buyer requested return — size/fit check'
+          returnReason: reasonText
         };
       }
 
-      const res = await apiSimulateReturn(orderId, payload, currentSellerId || undefined);
-      if (res.success && res.order) {
-        const normalizedOrder = normalizeOrder(res.order);
-        // Immediately update local state
+      let resolvedOrder: Order | null = null;
+      let lastErrorMsg = '';
+
+      if (supabase) {
+        try {
+          const { data: supaUpdated, error: supaErr } = await supabase
+            .from('orders')
+            .update({
+              status: 'RETURN_IN_TRANSIT',
+              return_reason: reasonText,
+              updated_at: nowIso
+            })
+            .eq('id', orderId)
+            .select()
+            .maybeSingle();
+
+          if (!supaErr && supaUpdated) {
+            resolvedOrder = normalizeOrder({ ...(existingOrder || {}), ...supaUpdated });
+          } else if (supaErr) {
+            lastErrorMsg = supaErr.message || 'Supabase return update failed.';
+            console.warn('[simulateReturn] Supabase update error:', supaErr);
+          }
+        } catch (supaCatchErr: any) {
+          lastErrorMsg = supaCatchErr?.message || 'Supabase return update threw an error.';
+          console.warn('[simulateReturn] Supabase update exception:', supaCatchErr);
+        }
+      }
+
+      if (!resolvedOrder) {
+        try {
+          const res = await apiSimulateReturn(orderId, payload, currentSellerId || undefined);
+          if (res.success && res.order) {
+            resolvedOrder = normalizeOrder({ ...(existingOrder || {}), ...res.order });
+          } else if (res.error) {
+            lastErrorMsg = res.error;
+          }
+        } catch (apiErr: any) {
+          lastErrorMsg = apiErr?.message || lastErrorMsg || 'Backend API unavailable.';
+          console.warn('[simulateReturn] API fallback error:', apiErr);
+        }
+      }
+
+      if (resolvedOrder) {
+        const finalOrder = resolvedOrder;
         setOrders(prev => {
           const exists = prev.some(o => o.id === orderId || o.orderNumber === orderId);
           if (exists) {
-            return prev.map(o => (o.id === orderId || o.orderNumber === orderId) ? { ...o, ...normalizedOrder } : o);
+            return prev.map(o => (o.id === orderId || o.orderNumber === orderId) ? { ...o, ...finalOrder } : o);
           }
-          return [normalizedOrder, ...prev];
+          return [finalOrder, ...prev];
         });
-
-        // Trigger live refresh from SQLite/Supabase
-        await refreshOrders();
-        await refreshData();
 
         logActivity(
           currentSellerId || 'SELLER',
           'Buyer Return Simulated',
-          `Order #${normalizedOrder.orderNumber || orderId} moved to RETURN_IN_TRANSIT: "${normalizedOrder.returnReason || payload.returnReason || 'Buyer requested return — size/fit check'}"`,
-          normalizedOrder.orderNumber || orderId
+          `Order #${finalOrder.orderNumber || orderId} moved to RETURN_IN_TRANSIT: "${finalOrder.returnReason || reasonText}"`,
+          finalOrder.orderNumber || orderId
         );
         const notif: NotificationItem = {
           id: `notif-ret-${Date.now()}`,
           title: 'Return In Transit',
-          message: `Buyer initiated return for Order #${normalizedOrder.orderNumber || orderId}. Inspection verification required upon arrival.`,
+          message: `Buyer initiated return for Order #${finalOrder.orderNumber || orderId}. Inspection verification required upon arrival.`,
           category: 'orders',
-          timestamp: new Date().toISOString(),
+          timestamp: nowIso,
           read: false,
           sellerId: currentSellerId || ''
         };
         setNotifications(prev => [notif, ...prev]);
-        return { success: true, order: normalizedOrder };
+        showToast(`Order #${finalOrder.orderNumber || orderId} moved to RETURN_IN_TRANSIT.`);
+        return { success: true, order: finalOrder };
       }
-      return { success: false, error: res.error || 'Failed to simulate return.' };
+
+      const finalErr = lastErrorMsg || 'Unable to trigger buyer return right now.';
+      showToast(finalErr, 'warning');
+      return { success: false, error: finalErr };
     } catch (err: any) {
+      const errMsg = err?.message || 'Unexpected error while triggering buyer return.';
       console.error('simulateReturn error:', err);
-      return { success: false, error: err.message };
+      showToast(errMsg, 'warning');
+      return { success: false, error: errMsg };
     }
   };
 
@@ -2464,6 +2575,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     status?: string
   ): Promise<{ success: boolean; order?: Order; error?: string }> => {
     try {
+      const isDemoOrder = currentSellerId === DEMO_SELLER_ID || String(orderId).startsWith('demo-');
+      if (isDemoOrder) {
+        const existingOrder = orders.find(o => o.id === orderId || o.orderNumber === orderId) || DEMO_ORDERS.find(o => o.id === orderId || o.orderNumber === orderId);
+        const curUpper = String(existingOrder?.status || '').toUpperCase();
+        const nextStatus = status || (curUpper === 'IN_DIRECT_TRANSIT' ? 'DELIVERED' : 'IN_DIRECT_TRANSIT');
+        const updatedDemo = normalizeOrder({
+          ...(existingOrder || { id: orderId }),
+          status: nextStatus,
+          updatedAt: new Date().toISOString()
+        });
+        setOrders(prev => prev.map(o => (o.id === orderId || o.orderNumber === orderId) ? { ...o, ...updatedDemo } : o));
+        return { success: true, order: updatedDemo };
+      }
+
       const res = await apiAdvanceOrderStage(orderId, status, currentSellerId || undefined);
       if (res.success && res.order) {
         const normalizedOrder = normalizeOrder(res.order);
@@ -2490,7 +2615,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, error: res.error || 'Failed to advance order stage' };
     } catch (err: any) {
       console.error('advanceOrderStage error:', err);
-      return { success: false, error: err.message };
+      return { success: false, error: err?.message || 'Failed to advance order stage' };
     }
   };
 
@@ -2501,6 +2626,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     quantity?: number
   ): Promise<{ success: boolean; order?: Order; product?: Product; error?: string }> => {
     try {
+      const isDemoOrder = currentSellerId === DEMO_SELLER_ID || String(orderId).startsWith('demo-');
+      if (isDemoOrder) {
+        const existingOrder = orders.find(o => o.id === orderId || o.orderNumber === orderId) || DEMO_ORDERS.find(o => o.id === orderId || o.orderNumber === orderId);
+        const nextStatus = action === 'RESTOCK' ? 'RETURNED_RESTOCKED' : 'RETURN_DISPUTED';
+        const updatedDemo = normalizeOrder({
+          ...(existingOrder || { id: orderId }),
+          status: nextStatus,
+          escrowStatus: action === 'RESTOCK' ? 'refunded' : 'held',
+          updatedAt: new Date().toISOString()
+        });
+        setOrders(prev => prev.map(o => (o.id === orderId || o.orderNumber === orderId) ? { ...o, ...updatedDemo } : o));
+        return { success: true, order: updatedDemo };
+      }
+
       const res = await apiProcessReturn(orderId, action, { sku, quantity }, currentSellerId || undefined);
       if (res.success && res.order) {
         const normalizedOrder = normalizeOrder(res.order);
